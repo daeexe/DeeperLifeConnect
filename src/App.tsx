@@ -2390,6 +2390,15 @@ function AppShell({
                 </button>
               ))}
             </div>
+            <button
+              className="mobile-logout"
+              onClick={() => {
+                setMoreOpen(false);
+                onLogout();
+              }}
+            >
+              <Icon name="logout" size={18} /> Sign out
+            </button>
           </div>
         )}
         <nav className="bottom-nav">
