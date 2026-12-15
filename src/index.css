@@ -1560,6 +1560,28 @@
   font-size: 9px;
   font-weight: 700;
 }
+.region-heading .verification-badge,
+.verification-badge {
+  width: fit-content;
+  padding: 4px 8px;
+  border-radius: 20px;
+  display: inline-flex;
+  align-items: center;
+  background: #fbf3e3;
+  color: #946817;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  text-transform: none;
+}
+.church-card .verification-badge {
+  margin-top: 10px;
+}
+.selected-church-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
 .church-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1891,6 +1913,9 @@
   color: var(--navy);
   font-size: 15px;
 }
+.region-card > .verification-badge {
+  margin: -5px 0 13px;
+}
 .region-card-stats {
   margin-bottom: 17px;
   display: flex;
@@ -1922,6 +1947,11 @@
   margin: 0;
   color: #c6d2df;
   font-size: 10px;
+}
+.region-detail-header .region-headquarters {
+  margin: 7px 0 0;
+  color: #e5c77f;
+  font-size: 9px;
 }
 .regional-church-list {
   padding: 8px 22px 22px;
@@ -1967,6 +1997,9 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 7px;
+}
+.regional-verification {
+  margin: 9px 0 0 49px;
 }
 .regional-member-chips button {
   padding: 8px;
@@ -2553,6 +2586,13 @@
   .selected-church-panel .card-header {
     padding: 19px;
   }
+  .selected-church-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .selected-church-actions .button {
+    width: 100%;
+  }
   .toast {
     top: 75px;
     right: 16px;
@@ -2588,6 +2628,9 @@
   .regional-member-chips {
     margin-left: 0;
     grid-template-columns: 1fr;
+  }
+  .regional-verification {
+    margin-left: 0;
   }
   .transfer-summary {
     grid-template-columns: 1fr 1fr;
