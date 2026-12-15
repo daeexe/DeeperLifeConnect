@@ -1,8 +1,38 @@
 import { FormEvent, ReactNode, useMemo, useState } from "react";
 
-type Screen = "login" | "register" | "dashboard" | "members" | "profile" | "churches";
+type Screen =
+  | "login"
+  | "register"
+  | "dashboard"
+  | "members"
+  | "profile"
+  | "churches"
+  | "reports"
+  | "regions"
+  | "transfers";
 type Role = "Admin" | "Member";
+type AdminScope =
+  | "National Administrator"
+  | "Regional Administrator"
+  | "Local Church Administrator";
 type Status = "Active" | "Pending" | "Inactive";
+type TransferStatus = "Pending" | "Approved" | "Rejected" | "Completed";
+
+type TransferRecord = {
+  id: string;
+  memberId: string;
+  fromChurch: string;
+  toChurch: string;
+  reason: string;
+  status: TransferStatus;
+  requestedAt: string;
+};
+
+type TransferHistory = {
+  fromChurch: string;
+  toChurch: string;
+  date: string;
+};
 
 type Member = {
   id: string;
@@ -18,6 +48,7 @@ type Member = {
   church: string;
   status: Status;
   joined: string;
+  transferHistory?: TransferHistory[];
 };
 
 type RegistrationData = Omit<Member, "id" | "status" | "joined">;
@@ -262,6 +293,36 @@ const emptyRegistration: RegistrationData = {
   church: "",
 };
 
+const initialTransfers: TransferRecord[] = [
+  {
+    id: "TR-1001",
+    memberId: "DLUK-2024-004",
+    fromChurch: "Leeds Church",
+    toChurch: "Manchester Church",
+    reason: "Relocated for work",
+    status: "Pending",
+    requestedAt: "2024-10-04",
+  },
+  {
+    id: "TR-1002",
+    memberId: "DLUK-2024-006",
+    fromChurch: "London Central Church",
+    toChurch: "Croydon Church",
+    reason: "Now worshipping closer to home",
+    status: "Completed",
+    requestedAt: "2024-09-18",
+  },
+  {
+    id: "TR-1003",
+    memberId: "DLUK-2024-012",
+    fromChurch: "Edinburgh Church",
+    toChurch: "Glasgow Church",
+    reason: "",
+    status: "Rejected",
+    requestedAt: "2024-09-25",
+  },
+];
+
 const iconPaths: Record<string, ReactNode> = {
   home: (
     <>
@@ -339,6 +400,37 @@ const iconPaths: Record<string, ReactNode> = {
     </>
   ),
   chevron: <path d="m9 18 6-6-6-6" />,
+  reports: (
+    <>
+      <path d="M4 19V9M10 19V5M16 19v-7M22 19V3" />
+      <path d="M2 21h22" />
+    </>
+  ),
+  regions: (
+    <>
+      <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Z" />
+      <path d="M9 3v15M15 6v15" />
+    </>
+  ),
+  transfer: (
+    <>
+      <path d="m7 7 3-3 3 3M10 4v12" />
+      <path d="m17 17-3 3-3-3M14 20V8" />
+    </>
+  ),
+  more: (
+    <>
+      <circle cx="5" cy="12" r="1" fill="currentColor" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" />
+      <circle cx="19" cy="12" r="1" fill="currentColor" />
+    </>
+  ),
+  download: (
+    <>
+      <path d="M12 3v12M7 10l5 5 5-5" />
+      <path d="M5 21h14" />
+    </>
+  ),
 };
 
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
@@ -362,10 +454,7 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
 function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <div className="logo">
-      <div className="logo-mark">
-        <span className="logo-flame">◆</span>
-        <span className="logo-cross">†</span>
-      </div>
+      <img className="official-logo" src="/deeper-life-logo.png" alt="Deeper Life Bible Church" />
       {!compact && (
         <div>
           <strong>Deeper Life</strong>
@@ -390,6 +479,25 @@ function RoleSwitch({ role, setRole }: { role: Role; setRole: (role: Role) => vo
         </button>
       ))}
     </div>
+  );
+}
+
+function AdminScopeSelect({
+  value,
+  onChange,
+}: {
+  value: AdminScope;
+  onChange: (scope: AdminScope) => void;
+}) {
+  return (
+    <label className="admin-scope-select">
+      <span>Administrator role</span>
+      <select value={value} onChange={(event) => onChange(event.target.value as AdminScope)}>
+        <option>National Administrator</option>
+        <option>Regional Administrator</option>
+        <option>Local Church Administrator</option>
+      </select>
+    </label>
   );
 }
 
@@ -575,16 +683,18 @@ function RegistrationScreen({
   onCancel,
   onComplete,
   initialEmail = "",
+  permittedChurches = churches,
 }: {
   onCancel: () => void;
   onComplete: (member: Member) => void;
   initialEmail?: string;
+  permittedChurches?: typeof churches;
 }) {
   const [step, setStep] = useState(1);
   const [data, setData] = useState<RegistrationData>({ ...emptyRegistration, email: initialEmail });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [created, setCreated] = useState<Member | null>(null);
-  const availableChurches = churches.filter((church) => church.region === data.region);
+  const availableChurches = permittedChurches.filter((church) => church.region === data.region);
   const titles = [
     "Personal details",
     "Contact information",
@@ -770,7 +880,7 @@ function RegistrationScreen({
               <Field label="Church region" required error={errors.region}>
                 <select value={data.region} onChange={(e) => update("region", e.target.value)}>
                   <option value="">Select a region</option>
-                  {[...new Set(churches.map((church) => church.region))].map((region) => (
+                  {[...new Set(permittedChurches.map((church) => church.region))].map((region) => (
                     <option key={region}>{region}</option>
                   ))}
                 </select>
@@ -914,8 +1024,8 @@ function Dashboard({
     },
     {
       label: "Total churches",
-      value: churches.length,
-      detail: "Across 6 regions",
+      value: new Set(members.map((member) => member.church)).size,
+      detail: `Across ${new Set(members.map((member) => member.region)).size} regions`,
       tone: "purple",
       icon: "church",
     },
@@ -1155,15 +1265,23 @@ function MemberProfile({
   role,
   onSave,
   onBack,
+  onTransfer,
+  permittedChurches = churches,
 }: {
   member: Member;
   role: Role;
   onSave: (member: Member) => void;
   onBack: () => void;
+  onTransfer: (toChurch: string, reason: string) => void;
+  permittedChurches?: typeof churches;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(member);
   const [saved, setSaved] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [transferChurch, setTransferChurch] = useState("");
+  const [transferReason, setTransferReason] = useState("");
+  const [transferSuccess, setTransferSuccess] = useState(false);
 
   function save() {
     onSave(draft);
@@ -1192,10 +1310,17 @@ function MemberProfile({
             </p>
           </div>
         </div>
-        {role === "Admin" && !editing && (
-          <button className="button button-secondary" onClick={() => setEditing(true)}>
-            <Icon name="edit" size={17} /> Edit profile
-          </button>
+        {!editing && (
+          <div className="profile-actions">
+            <button className="button button-secondary" onClick={() => setTransferOpen(true)}>
+              <Icon name="transfer" size={17} /> Request Church Transfer
+            </button>
+            {role === "Admin" && (
+              <button className="button button-secondary" onClick={() => setEditing(true)}>
+                <Icon name="edit" size={17} /> Edit profile
+              </button>
+            )}
+          </div>
         )}
         {editing && (
           <div className="profile-actions">
@@ -1329,11 +1454,11 @@ function MemberProfile({
             <select
               value={draft.church}
               onChange={(e) => {
-                const selected = churches.find((item) => item.name === e.target.value)!;
+                const selected = permittedChurches.find((item) => item.name === e.target.value)!;
                 setDraft({ ...draft, church: selected.name, region: selected.region });
               }}
             >
-              {churches.map((item) => (
+              {permittedChurches.map((item) => (
                 <option key={item.name}>{item.name}</option>
               ))}
             </select>
@@ -1349,7 +1474,115 @@ function MemberProfile({
             </div>
           )}
         </div>
+        {draft.transferHistory?.length ? (
+          <div className="content-card profile-section profile-history">
+            <div className="section-title">
+              <span>
+                <Icon name="transfer" />
+              </span>
+              <div>
+                <h2>Church transfer history</h2>
+                <p>Previous approved membership moves</p>
+              </div>
+            </div>
+            {draft.transferHistory.map((item, index) => (
+              <div className="history-row" key={`${item.date}-${index}`}>
+                <span>{formatDate(item.date)}</span>
+                <strong>
+                  {item.fromChurch} <Icon name="arrow" size={14} /> {item.toChurch}
+                </strong>
+              </div>
+            ))}
+          </div>
+        ) : null}
       </section>
+      {transferOpen && (
+        <div className="modal-backdrop" role="presentation">
+          <section
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="transfer-title"
+          >
+            {transferSuccess ? (
+              <div className="transfer-success">
+                <div className="success-icon">
+                  <Icon name="check" size={30} />
+                </div>
+                <h2 id="transfer-title">Transfer Request Submitted Successfully</h2>
+                <p>An authorised administrator will review the request.</p>
+                <button
+                  className="button button-primary button-full"
+                  onClick={() => {
+                    setTransferOpen(false);
+                    setTransferSuccess(false);
+                  }}
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="modal-heading">
+                  <div>
+                    <p className="eyebrow">Church transfer</p>
+                    <h2 id="transfer-title">Request a new church</h2>
+                  </div>
+                  <button className="close-modal" onClick={() => setTransferOpen(false)}>
+                    ×
+                  </button>
+                </div>
+                <div className="transfer-form">
+                  <Field label="Current church">
+                    <input value={member.church} disabled />
+                  </Field>
+                  <Field label="New church" required>
+                    <>
+                      <input
+                        list="church-options"
+                        value={transferChurch}
+                        onChange={(event) => setTransferChurch(event.target.value)}
+                        placeholder="Search for a church..."
+                      />
+                      <datalist id="church-options">
+                        {churches
+                          .filter((item) => item.name !== member.church)
+                          .map((item) => (
+                            <option key={item.name} value={item.name}>
+                              {item.region}
+                            </option>
+                          ))}
+                      </datalist>
+                    </>
+                  </Field>
+                  <Field label="Reason for transfer (optional)">
+                    <textarea
+                      value={transferReason}
+                      onChange={(event) => setTransferReason(event.target.value)}
+                      placeholder="Tell the administrator why you are moving..."
+                    />
+                  </Field>
+                  <div className="modal-actions">
+                    <button className="button button-ghost" onClick={() => setTransferOpen(false)}>
+                      Cancel
+                    </button>
+                    <button
+                      className="button button-primary"
+                      disabled={!churches.some((item) => item.name === transferChurch)}
+                      onClick={() => {
+                        onTransfer(transferChurch, transferReason);
+                        setTransferSuccess(true);
+                      }}
+                    >
+                      Submit request
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+      )}
     </>
   );
 }
@@ -1382,18 +1615,20 @@ function ProfileField({
 function ChurchDirectory({
   members,
   viewMember,
+  availableChurches = churches,
 }: {
   members: Member[];
   viewMember: (id: string) => void;
+  availableChurches?: typeof churches;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const grouped = useMemo(
     () =>
-      [...new Set(churches.map((church) => church.region))].map((region) => ({
+      [...new Set(availableChurches.map((church) => church.region))].map((region) => ({
         region,
-        churches: churches.filter((church) => church.region === region),
+        churches: availableChurches.filter((church) => church.region === region),
       })),
-    [],
+    [availableChurches],
   );
   const selectedMembers = selected ? members.filter((member) => member.church === selected) : [];
 
@@ -1409,7 +1644,7 @@ function ChurchDirectory({
             <Icon name="church" />
           </span>
           <div>
-            <strong>{churches.length}</strong>
+            <strong>{availableChurches.length}</strong>
             <small>Local churches</small>
           </div>
         </div>
@@ -1508,11 +1743,497 @@ function ChurchDirectory({
   );
 }
 
+function ReportsDashboard({ members, scope }: { members: Member[]; scope: AdminScope }) {
+  const [region, setRegion] = useState("All regions");
+  const [church, setChurch] = useState("All churches");
+  const [dateRange, setDateRange] = useState("All time");
+  const availableRegions = [...new Set(members.map((member) => member.region))];
+  const availableChurches = churches.filter(
+    (item) =>
+      (region === "All regions" || item.region === region) &&
+      members.some((member) => member.church === item.name),
+  );
+  const latestDate = members.reduce(
+    (latest, member) => (member.joined > latest ? member.joined : latest),
+    "",
+  );
+  const latest = latestDate ? new Date(`${latestDate}T12:00:00`) : new Date();
+  const cutoff = new Date(latest);
+  if (dateRange === "Last 3 months") cutoff.setMonth(cutoff.getMonth() - 2, 1);
+  if (dateRange === "Last 6 months") cutoff.setMonth(cutoff.getMonth() - 5, 1);
+  const filtered = members.filter((member) => {
+    const inRegion = region === "All regions" || member.region === region;
+    const inChurch = church === "All churches" || member.church === church;
+    const inDate = dateRange === "All time" || new Date(`${member.joined}T12:00:00`) >= cutoff;
+    return inRegion && inChurch && inDate;
+  });
+  const active = filtered.filter((member) => member.status === "Active").length;
+  const latestMonth = latestDate.slice(0, 7);
+  const newThisMonth = filtered.filter((member) => member.joined.startsWith(latestMonth)).length;
+  const churchCount = new Set(filtered.map((member) => member.church)).size;
+  const monthly = [...new Set(filtered.map((member) => member.joined.slice(0, 7)))]
+    .sort()
+    .map((month) => ({
+      month,
+      count: filtered.filter((member) => member.joined.slice(0, 7) <= month).length,
+    }));
+  const maxGrowth = Math.max(...monthly.map((item) => item.count), 1);
+  const linePoints = monthly
+    .map((item, index) => {
+      const x = monthly.length === 1 ? 20 : 20 + (index / (monthly.length - 1)) * 360;
+      const y = 145 - (item.count / maxGrowth) * 115;
+      return `${x},${y}`;
+    })
+    .join(" ");
+  const regionData = availableRegions.map((name) => ({
+    name,
+    count: filtered.filter((member) => member.region === name).length,
+  }));
+  const maxRegion = Math.max(...regionData.map((item) => item.count), 1);
+  const statusData = (["Active", "Pending", "Inactive"] as Status[]).map((status) => ({
+    status,
+    count: filtered.filter((member) => member.status === status).length,
+  }));
+  const total = Math.max(filtered.length, 1);
+  const activeAngle = (statusData[0].count / total) * 360;
+  const pendingAngle = activeAngle + (statusData[1].count / total) * 360;
+
+  function downloadCsv() {
+    const header = [
+      "Membership ID",
+      "First Name",
+      "Last Name",
+      "Region",
+      "Church",
+      "Status",
+      "Joined",
+    ];
+    const rows = filtered.map((member) => [
+      member.id,
+      member.firstName,
+      member.lastName,
+      member.region,
+      member.church,
+      member.status,
+      member.joined,
+    ]);
+    const csv = [header, ...rows]
+      .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(","))
+      .join("\n");
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    link.download = "deeper-life-members-report.csv";
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Analytics & reporting"
+        description={`${scope} · Statistics reflect your current access permissions.`}
+        action={
+          <button className="button button-primary" onClick={downloadCsv}>
+            <Icon name="download" size={17} /> Download CSV
+          </button>
+        }
+      />
+      <section className="report-filters">
+        <Field label="Region">
+          <select
+            value={region}
+            onChange={(event) => {
+              setRegion(event.target.value);
+              setChurch("All churches");
+            }}
+          >
+            <option>All regions</option>
+            {availableRegions.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Church">
+          <select value={church} onChange={(event) => setChurch(event.target.value)}>
+            <option>All churches</option>
+            {availableChurches.map((item) => (
+              <option key={item.name}>{item.name}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Date range">
+          <select value={dateRange} onChange={(event) => setDateRange(event.target.value)}>
+            <option>All time</option>
+            <option>Last 3 months</option>
+            <option>Last 6 months</option>
+          </select>
+        </Field>
+      </section>
+      <section className="stats-grid report-stats">
+        {[
+          {
+            label: "Total registered members",
+            value: filtered.length,
+            icon: "members",
+            tone: "blue",
+          },
+          { label: "Active members", value: active, icon: "check", tone: "green" },
+          { label: "New members this month", value: newThisMonth, icon: "plus", tone: "gold" },
+          { label: "Total churches", value: churchCount, icon: "church", tone: "purple" },
+        ].map((item) => (
+          <article className="stat-card" key={item.label}>
+            <div className={`stat-icon ${item.tone}`}>
+              <Icon name={item.icon} />
+            </div>
+            <div>
+              <span>{item.label}</span>
+              <strong>{item.value}</strong>
+              <small>Current filtered view</small>
+            </div>
+          </article>
+        ))}
+      </section>
+      <section className="charts-grid">
+        <article className="content-card chart-card growth-chart">
+          <div className="card-header">
+            <div>
+              <h2>Membership growth over time</h2>
+              <p>Cumulative registrations</p>
+            </div>
+          </div>
+          {monthly.length ? (
+            <div className="line-chart">
+              <svg viewBox="0 0 400 170" role="img" aria-label="Membership growth line chart">
+                <path d="M20 30H380M20 68H380M20 106H380M20 145H380" className="chart-grid-line" />
+                <polyline points={linePoints} className="chart-line" />
+                {monthly.map((item, index) => {
+                  const x = monthly.length === 1 ? 20 : 20 + (index / (monthly.length - 1)) * 360;
+                  const y = 145 - (item.count / maxGrowth) * 115;
+                  return <circle key={item.month} cx={x} cy={y} r="4" className="chart-dot" />;
+                })}
+              </svg>
+              <div className="chart-axis">
+                <span>{monthly[0]?.month}</span>
+                <span>{monthly.at(-1)?.month}</span>
+              </div>
+            </div>
+          ) : (
+            <ChartEmpty />
+          )}
+        </article>
+        <article className="content-card chart-card">
+          <div className="card-header">
+            <div>
+              <h2>Members by region</h2>
+              <p>Registered members in your scope</p>
+            </div>
+          </div>
+          <div className="bar-chart">
+            {regionData.map((item) => (
+              <div className="bar-row" key={item.name}>
+                <span>{item.name}</span>
+                <div>
+                  <i style={{ width: `${(item.count / maxRegion) * 100}%` }} />
+                </div>
+                <strong>{item.count}</strong>
+              </div>
+            ))}
+          </div>
+        </article>
+        <article className="content-card chart-card">
+          <div className="card-header">
+            <div>
+              <h2>Membership status</h2>
+              <p>Current record status</p>
+            </div>
+          </div>
+          <div className="donut-layout">
+            <div
+              className="donut-chart"
+              style={{
+                background: `conic-gradient(#2d8260 0 ${activeAngle}deg, #d5a547 ${activeAngle}deg ${pendingAngle}deg, #a8b1ba ${pendingAngle}deg 360deg)`,
+              }}
+            >
+              <div>
+                <strong>{filtered.length}</strong>
+                <span>Total</span>
+              </div>
+            </div>
+            <div className="chart-legend">
+              {statusData.map((item) => (
+                <div key={item.status}>
+                  <i className={`legend-${item.status.toLowerCase()}`} />
+                  <span>{item.status}</span>
+                  <strong>{item.count}</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+        </article>
+      </section>
+    </>
+  );
+}
+
+function ChartEmpty() {
+  return (
+    <div className="chart-empty">
+      <Icon name="reports" />
+      <span>No data for these filters</span>
+    </div>
+  );
+}
+
+function RegionsManagement({
+  members,
+  scope,
+  viewMember,
+}: {
+  members: Member[];
+  scope: AdminScope;
+  viewMember: (id: string) => void;
+}) {
+  const allowedRegions = [...new Set(members.map((member) => member.region))];
+  const [selectedRegion, setSelectedRegion] = useState(allowedRegions[0] ?? "");
+  const regionChurches = churches.filter(
+    (church) =>
+      church.region === selectedRegion && members.some((member) => member.church === church.name),
+  );
+  const regionMembers = members.filter((member) => member.region === selectedRegion);
+
+  return (
+    <>
+      <PageHeader
+        title="Regional administration"
+        description="Deeper Life UK → Regions → Local Churches → Members"
+      />
+      <div className="permission-banner">
+        <Icon name="regions" />
+        <div>
+          <strong>{scope}</strong>
+          <span>
+            {scope === "National Administrator"
+              ? "You can view all UK regions, churches and national statistics."
+              : scope === "Regional Administrator"
+                ? "Prototype assignment: London Region."
+                : "Prototype assignment: London Central Church."}
+          </span>
+        </div>
+      </div>
+      <section className="regions-grid">
+        {allowedRegions.map((region) => {
+          const regionMemberCount = members.filter((member) => member.region === region).length;
+          const regionChurchCount = new Set(
+            members.filter((member) => member.region === region).map((member) => member.church),
+          ).size;
+          return (
+            <article
+              className={`region-card ${selectedRegion === region ? "selected" : ""}`}
+              key={region}
+            >
+              <div className="region-card-icon">
+                <Icon name="regions" />
+              </div>
+              <h2>{region}</h2>
+              <div className="region-card-stats">
+                <span>
+                  <strong>{regionChurchCount}</strong> Churches
+                </span>
+                <span>
+                  <strong>{regionMemberCount}</strong> Members
+                </span>
+              </div>
+              <button
+                className="button button-secondary button-full"
+                onClick={() => setSelectedRegion(region)}
+              >
+                View Region <Icon name="arrow" size={16} />
+              </button>
+            </article>
+          );
+        })}
+      </section>
+      {selectedRegion && (
+        <section className="region-detail">
+          <div className="region-detail-header">
+            <div>
+              <p className="eyebrow">Selected region</p>
+              <h2>{selectedRegion}</h2>
+              <p>
+                {regionChurches.length} churches · {regionMembers.length} registered members ·{" "}
+                {regionMembers.filter((member) => member.status === "Active").length} active
+              </p>
+            </div>
+          </div>
+          <div className="regional-church-list">
+            {regionChurches.map((church) => {
+              const churchMembers = members.filter((member) => member.church === church.name);
+              return (
+                <article key={church.name}>
+                  <div className="regional-church-heading">
+                    <span>
+                      <Icon name="church" />
+                    </span>
+                    <div>
+                      <h3>{church.name}</h3>
+                      <p>{church.location}</p>
+                    </div>
+                    <strong>{churchMembers.length} members</strong>
+                  </div>
+                  <div className="regional-member-chips">
+                    {churchMembers.map((member) => (
+                      <button key={member.id} onClick={() => viewMember(member.id)}>
+                        <Avatar member={member} size="sm" />
+                        <span>
+                          {member.firstName} {member.lastName}
+                        </span>
+                        <StatusBadge status={member.status} />
+                      </button>
+                    ))}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
+function TransfersManagement({
+  transfers,
+  members,
+  role,
+  onUpdate,
+  viewMember,
+}: {
+  transfers: TransferRecord[];
+  members: Member[];
+  role: Role;
+  onUpdate: (transfer: TransferRecord, status: TransferStatus) => void;
+  viewMember: (id: string) => void;
+}) {
+  const [filter, setFilter] = useState<TransferStatus | "All">("Pending");
+  const visible = transfers.filter((transfer) => filter === "All" || transfer.status === filter);
+
+  return (
+    <>
+      <PageHeader
+        title="Church transfers"
+        description={
+          role === "Admin"
+            ? "Review and process member transfer requests within your access scope."
+            : "Track your church transfer requests."
+        }
+      />
+      <section className="transfer-summary">
+        {(["Pending", "Approved", "Rejected", "Completed"] as TransferStatus[]).map((status) => (
+          <button
+            key={status}
+            className={filter === status ? "active" : ""}
+            onClick={() => setFilter(status)}
+          >
+            <strong>{transfers.filter((transfer) => transfer.status === status).length}</strong>
+            <span>{status}</span>
+          </button>
+        ))}
+      </section>
+      <div className="transfer-toolbar">
+        <p>
+          Showing <strong>{visible.length}</strong> {filter.toLowerCase()} request
+          {visible.length === 1 ? "" : "s"}
+        </p>
+        <button className="text-button" onClick={() => setFilter("All")}>
+          View all transfers
+        </button>
+      </div>
+      <section className="transfers-list">
+        {visible.map((transfer) => {
+          const member = members.find((item) => item.id === transfer.memberId);
+          if (!member) return null;
+          return (
+            <article className="transfer-card" key={transfer.id}>
+              <div className="transfer-member">
+                <Avatar member={member} />
+                <div>
+                  <button onClick={() => viewMember(member.id)}>
+                    {member.firstName} {member.lastName}
+                  </button>
+                  <span>
+                    {member.id} · Requested {formatDate(transfer.requestedAt)}
+                  </span>
+                </div>
+                <span className={`transfer-status transfer-${transfer.status.toLowerCase()}`}>
+                  {transfer.status}
+                </span>
+              </div>
+              <div className="transfer-route">
+                <div>
+                  <span>Current church</span>
+                  <strong>{transfer.fromChurch}</strong>
+                </div>
+                <span className="transfer-arrow">
+                  <Icon name="arrow" />
+                </span>
+                <div>
+                  <span>New church</span>
+                  <strong>{transfer.toChurch}</strong>
+                </div>
+              </div>
+              {transfer.reason && (
+                <p className="transfer-reason">
+                  <strong>Reason:</strong> {transfer.reason}
+                </p>
+              )}
+              {role === "Admin" && transfer.status === "Pending" && (
+                <div className="transfer-actions">
+                  <button
+                    className="button button-secondary reject-button"
+                    onClick={() => onUpdate(transfer, "Rejected")}
+                  >
+                    Reject request
+                  </button>
+                  <button
+                    className="button button-primary"
+                    onClick={() => onUpdate(transfer, "Approved")}
+                  >
+                    <Icon name="check" size={17} /> Approve request
+                  </button>
+                </div>
+              )}
+              {role === "Admin" && transfer.status === "Approved" && (
+                <div className="transfer-actions">
+                  <button
+                    className="button button-primary"
+                    onClick={() => onUpdate(transfer, "Completed")}
+                  >
+                    Mark transfer completed
+                  </button>
+                </div>
+              )}
+            </article>
+          );
+        })}
+        {!visible.length && (
+          <div className="empty-state">
+            <Icon name="transfer" size={30} />
+            <h2>No {filter.toLowerCase()} transfers</h2>
+            <p>Transfer requests will appear here when available.</p>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
 function AppShell({
   screen,
   navigate,
   role,
   setRole,
+  adminScope,
+  setAdminScope,
   onLogout,
   children,
 }: {
@@ -1520,26 +2241,42 @@ function AppShell({
   navigate: (screen: Screen) => void;
   role: Role;
   setRole: (role: Role) => void;
+  adminScope: AdminScope;
+  setAdminScope: (scope: AdminScope) => void;
   onLogout: () => void;
   children: ReactNode;
 }) {
-  const nav = [
+  const [moreOpen, setMoreOpen] = useState(false);
+  const primaryNav = [
     { screen: "dashboard" as Screen, label: "Home", icon: "home" },
     { screen: "members" as Screen, label: "Members", icon: "members" },
     { screen: "churches" as Screen, label: "Churches", icon: "church" },
     { screen: "profile" as Screen, label: "Profile", icon: "profile" },
   ];
+  const additionalNav = [
+    ...(role === "Admin"
+      ? [
+          { screen: "reports" as Screen, label: "Reports", icon: "reports" },
+          { screen: "regions" as Screen, label: "Regions", icon: "regions" },
+        ]
+      : []),
+    { screen: "transfers" as Screen, label: "Transfers", icon: "transfer" },
+  ];
+  const desktopNav = [...primaryNav.slice(0, 3), ...additionalNav, primaryNav[3]];
   return (
     <div className="app-shell">
       <aside className="sidebar">
         <Logo />
         <div className="sidebar-label">Workspace</div>
         <nav>
-          {nav.map((item) => (
+          {desktopNav.map((item) => (
             <button
               key={item.screen}
               className={screen === item.screen ? "active" : ""}
-              onClick={() => navigate(item.screen)}
+              onClick={() => {
+                navigate(item.screen);
+                setMoreOpen(false);
+              }}
             >
               <Icon name={item.icon} />
               <span>{item.label}</span>
@@ -1550,6 +2287,7 @@ function AppShell({
           <div className="role-card">
             <span>Demo access</span>
             <RoleSwitch role={role} setRole={setRole} />
+            {role === "Admin" && <AdminScopeSelect value={adminScope} onChange={setAdminScope} />}
           </div>
           <button className="logout" onClick={onLogout}>
             <Icon name="logout" size={19} /> Sign out
@@ -1567,8 +2305,44 @@ function AppShell({
           </div>
         </header>
         <main className="app-content">{children}</main>
+        {moreOpen && (
+          <div className="more-menu">
+            <div className="more-menu-heading">
+              <strong>More</strong>
+              <button onClick={() => setMoreOpen(false)}>×</button>
+            </div>
+            {role === "Admin" && <AdminScopeSelect value={adminScope} onChange={setAdminScope} />}
+            <div className="more-links">
+              {additionalNav.map((item) => (
+                <button
+                  key={item.screen}
+                  className={screen === item.screen ? "active" : ""}
+                  onClick={() => {
+                    navigate(item.screen);
+                    setMoreOpen(false);
+                  }}
+                >
+                  <span>
+                    <Icon name={item.icon} />
+                  </span>
+                  <div>
+                    <strong>{item.label}</strong>
+                    <small>
+                      {item.screen === "reports"
+                        ? "View analytics and export data"
+                        : item.screen === "regions"
+                          ? "Manage regions and churches"
+                          : "Review church transfer requests"}
+                    </small>
+                  </div>
+                  <Icon name="chevron" size={17} />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <nav className="bottom-nav">
-          {nav.map((item) => (
+          {primaryNav.map((item) => (
             <button
               key={item.screen}
               className={screen === item.screen ? "active" : ""}
@@ -1578,6 +2352,15 @@ function AppShell({
               <span>{item.label}</span>
             </button>
           ))}
+          <button
+            className={
+              additionalNav.some((item) => item.screen === screen) || moreOpen ? "active" : ""
+            }
+            onClick={() => setMoreOpen(!moreOpen)}
+          >
+            <Icon name="more" />
+            <span>More</span>
+          </button>
         </nav>
       </div>
     </div>
@@ -1596,6 +2379,15 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>("login");
   const [returnScreen, setReturnScreen] = useState<Screen>("dashboard");
   const [role, setRole] = useState<Role>("Admin");
+  const [adminScope, setAdminScope] = useState<AdminScope>("National Administrator");
+  const [transfers, setTransfers] = useState<TransferRecord[]>(() => {
+    try {
+      const saved = localStorage.getItem("dlc-transfers");
+      return saved ? JSON.parse(saved) : initialTransfers;
+    } catch {
+      return initialTransfers;
+    }
+  });
   const [selectedMemberId, setSelectedMemberId] = useState(initialMembers[0].id);
   const [authenticated, setAuthenticated] = useState(false);
 
@@ -1603,6 +2395,15 @@ export default function App() {
     setMembers(next);
     try {
       localStorage.setItem("dlc-members", JSON.stringify(next));
+    } catch {
+      /* State remains functional without storage. */
+    }
+  }
+
+  function persistTransfers(next: TransferRecord[]) {
+    setTransfers(next);
+    try {
+      localStorage.setItem("dlc-transfers", JSON.stringify(next));
     } catch {
       /* State remains functional without storage. */
     }
@@ -1637,13 +2438,82 @@ export default function App() {
     setScreen(next);
   }
 
+  function changeRole(next: Role) {
+    setRole(next);
+    if (next === "Member") setSelectedMemberId(members[0].id);
+    if (next === "Member" && (screen === "reports" || screen === "regions")) {
+      setScreen("dashboard");
+    }
+  }
+
+  function requestTransfer(member: Member, toChurch: string, reason: string) {
+    const next: TransferRecord = {
+      id: `TR-${String(Date.now()).slice(-6)}`,
+      memberId: member.id,
+      fromChurch: member.church,
+      toChurch,
+      reason,
+      status: "Pending",
+      requestedAt: new Date().toISOString().slice(0, 10),
+    };
+    persistTransfers([next, ...transfers]);
+  }
+
+  function updateTransfer(transfer: TransferRecord, status: TransferStatus) {
+    persistTransfers(
+      transfers.map((item) => (item.id === transfer.id ? { ...item, status } : item)),
+    );
+    if (status === "Approved") {
+      const destination = churches.find((church) => church.name === transfer.toChurch);
+      if (!destination) return;
+      persist(
+        members.map((member) =>
+          member.id === transfer.memberId
+            ? {
+                ...member,
+                church: destination.name,
+                region: destination.region,
+                city: destination.location.split(",")[0],
+                transferHistory: [
+                  ...(member.transferHistory ?? []),
+                  {
+                    fromChurch: transfer.fromChurch,
+                    toChurch: transfer.toChurch,
+                    date: new Date().toISOString().slice(0, 10),
+                  },
+                ],
+              }
+            : member,
+        ),
+      );
+    }
+  }
+
   const selectedMember = members.find((member) => member.id === selectedMemberId) ?? members[0];
+  const scopedMembers =
+    role === "Member"
+      ? members.filter((member) => member.id === members[0].id)
+      : adminScope === "National Administrator"
+        ? members
+        : adminScope === "Regional Administrator"
+          ? members.filter((member) => member.region === "London")
+          : members.filter((member) => member.church === "London Central Church");
+  const scopedMemberIds = new Set(scopedMembers.map((member) => member.id));
+  const scopedTransfers = transfers.filter((transfer) => scopedMemberIds.has(transfer.memberId));
+  const scopedChurches =
+    role === "Member"
+      ? churches.filter((church) => church.name === members[0].church)
+      : adminScope === "National Administrator"
+        ? churches
+        : adminScope === "Regional Administrator"
+          ? churches.filter((church) => church.region === "London")
+          : churches.filter((church) => church.name === "London Central Church");
 
   if (screen === "login")
     return (
       <LoginScreen
         role={role}
-        setRole={setRole}
+        setRole={changeRole}
         onLogin={() => {
           setAuthenticated(true);
           setScreen("dashboard");
@@ -1652,14 +2522,22 @@ export default function App() {
       />
     );
   if (screen === "register")
-    return <RegistrationScreen onCancel={closeRegistration} onComplete={finishRegistration} />;
+    return (
+      <RegistrationScreen
+        onCancel={closeRegistration}
+        onComplete={finishRegistration}
+        permittedChurches={authenticated ? scopedChurches : churches}
+      />
+    );
 
   return (
     <AppShell
       screen={screen}
       navigate={navigate}
       role={role}
-      setRole={setRole}
+      setRole={changeRole}
+      adminScope={adminScope}
+      setAdminScope={setAdminScope}
       onLogout={() => {
         setAuthenticated(false);
         setScreen("login");
@@ -1667,7 +2545,7 @@ export default function App() {
     >
       {screen === "dashboard" && (
         <Dashboard
-          members={members}
+          members={scopedMembers}
           role={role}
           onAdd={openRegistration}
           navigate={navigate}
@@ -1676,7 +2554,7 @@ export default function App() {
       )}
       {screen === "members" && (
         <MembersDirectory
-          members={members}
+          members={scopedMembers}
           role={role}
           onAdd={openRegistration}
           viewMember={viewMember}
@@ -1691,9 +2569,37 @@ export default function App() {
           onSave={(updated) =>
             persist(members.map((member) => (member.id === updated.id ? updated : member)))
           }
+          onTransfer={(toChurch, reason) => requestTransfer(selectedMember, toChurch, reason)}
+          permittedChurches={scopedChurches}
         />
       )}
-      {screen === "churches" && <ChurchDirectory members={members} viewMember={viewMember} />}
+      {screen === "churches" && (
+        <ChurchDirectory
+          members={scopedMembers}
+          viewMember={viewMember}
+          availableChurches={scopedChurches}
+        />
+      )}
+      {screen === "reports" && role === "Admin" && (
+        <ReportsDashboard members={scopedMembers} scope={adminScope} />
+      )}
+      {screen === "regions" && role === "Admin" && (
+        <RegionsManagement
+          key={adminScope}
+          members={scopedMembers}
+          scope={adminScope}
+          viewMember={viewMember}
+        />
+      )}
+      {screen === "transfers" && (
+        <TransfersManagement
+          transfers={scopedTransfers}
+          members={members}
+          role={role}
+          onUpdate={updateTransfer}
+          viewMember={viewMember}
+        />
+      )}
     </AppShell>
   );
 }
