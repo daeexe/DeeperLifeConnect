@@ -23,6 +23,8 @@ type TransferRecord = {
   memberId: string;
   fromChurch: string;
   toChurch: string;
+  fromChurchId?: string;
+  toChurchId?: string;
   reason: string;
   status: TransferStatus;
   requestedAt: string;
@@ -32,6 +34,26 @@ type TransferHistory = {
   fromChurch: string;
   toChurch: string;
   date: string;
+};
+
+type VerificationStatus = "Verified" | "Pending Verification";
+
+type Region = {
+  id: string;
+  name: string;
+  headquarters?: string;
+  verification: VerificationStatus;
+  note?: string;
+};
+
+type Church = {
+  id: string;
+  name: string;
+  location: string;
+  regionId: string;
+  region: string;
+  verification: VerificationStatus;
+  note?: string;
 };
 
 type Member = {
@@ -46,6 +68,8 @@ type Member = {
   country: string;
   region: string;
   church: string;
+  regionId?: string;
+  churchId?: string;
   status: Status;
   joined: string;
   transferHistory?: TransferHistory[];
@@ -58,19 +82,159 @@ const demoCredentials = {
   Member: { email: "grace@deeperlife.uk", password: "Member123!" },
 } satisfies Record<Role, { email: string; password: string }>;
 
-const churches = [
-  { name: "London Central Church", region: "London", location: "Peckham, London" },
-  { name: "Croydon Church", region: "London", location: "Croydon, London" },
-  { name: "Manchester Church", region: "North West", location: "Manchester" },
-  { name: "Liverpool Church", region: "North West", location: "Liverpool" },
-  { name: "Birmingham Central Church", region: "West Midlands", location: "Birmingham" },
-  { name: "Coventry Church", region: "West Midlands", location: "Coventry" },
-  { name: "Leeds Church", region: "Yorkshire", location: "Leeds" },
-  { name: "Glasgow Church", region: "Scotland", location: "Glasgow" },
-  { name: "Edinburgh Church", region: "Scotland", location: "Edinburgh" },
-  { name: "Cardiff Church", region: "Wales", location: "Cardiff" },
-  { name: "Belfast Church", region: "Northern Ireland", location: "Belfast" },
+const regions: Region[] = [
+  {
+    id: "REG-BOROUGH",
+    name: "Borough Region",
+    headquarters: "Clapham, London",
+    verification: "Verified",
+    note: "Borough and Clapham may refer to the same headquarters congregation.",
+  },
+  {
+    id: "REG-PLAISTOW",
+    name: "Plaistow Region",
+    headquarters: "Plaistow, London",
+    verification: "Verified",
+  },
+  {
+    id: "REG-WEST-MIDLANDS",
+    name: "West Midlands Region",
+    headquarters: "Birmingham",
+    verification: "Verified",
+  },
+  {
+    id: "REG-EAST-MIDLANDS",
+    name: "East Midlands Region",
+    verification: "Pending Verification",
+    note: "Regional grouping is provisional.",
+  },
+  {
+    id: "REG-GREATER-MANCHESTER",
+    name: "Greater Manchester Region",
+    headquarters: "Reddish, Stockport",
+    verification: "Verified",
+  },
+  {
+    id: "REG-YORKSHIRE-HUMBER",
+    name: "Yorkshire and Humber Region",
+    verification: "Verified",
+  },
+  {
+    id: "REG-NORTH-EAST-CUMBRIA",
+    name: "North East and Cumbria Region",
+    verification: "Verified",
+  },
+  {
+    id: "REG-MERSEYSIDE-WALES",
+    name: "Merseyside and Wales Region",
+    verification: "Pending Verification",
+    note: "Regional administrative grouping requires confirmation.",
+  },
+  {
+    id: "REG-SCOTLAND",
+    name: "Scotland Region",
+    verification: "Pending Verification",
+    note: "Locations require current-status verification.",
+  },
+  {
+    id: "REG-UNASSIGNED",
+    name: "Unassigned / Pending Regional Confirmation",
+    verification: "Pending Verification",
+    note: "London and South East administrative assignments are unconfirmed.",
+  },
+  {
+    id: "REG-SOUTH-WEST",
+    name: "South West Region",
+    verification: "Verified",
+  },
 ];
+
+const churchLocations: Record<string, string[]> = {
+  "REG-BOROUGH": [
+    "Clapham",
+    "Hackney",
+    "Harlesden",
+    "Bournemouth",
+    "Portsmouth",
+    "Southampton",
+    "Salisbury",
+    "Isle of Wight",
+  ],
+  "REG-PLAISTOW": [
+    "Plaistow",
+    "Tottenham",
+    "Chingford",
+    "Harlow",
+    "Cambridge",
+    "Norwich",
+    "Romford",
+    "Great Yarmouth",
+  ],
+  "REG-WEST-MIDLANDS": [
+    "Birmingham",
+    "Dudley",
+    "Edgbaston",
+    "Telford",
+    "Wolverhampton",
+    "Walsall",
+    "Stoke-on-Trent",
+    "Worcester",
+    "Crewe",
+    "Redditch",
+    "Warwick",
+  ],
+  "REG-EAST-MIDLANDS": [
+    "Coventry",
+    "Leicester",
+    "Derby",
+    "Rugby",
+    "Peterborough",
+    "Nottingham",
+    "Lincoln",
+  ],
+  "REG-GREATER-MANCHESTER": ["Reddish", "Moston", "Oldham", "Wythenshawe", "Bolton", "Rochdale"],
+  "REG-YORKSHIRE-HUMBER": ["Leeds", "Sheffield", "Bradford", "Huddersfield", "Hull", "Grimsby"],
+  "REG-NORTH-EAST-CUMBRIA": [
+    "Newcastle upon Tyne",
+    "Sunderland",
+    "Middlesbrough",
+    "Hartlepool",
+    "Carlisle",
+    "Workington",
+    "Scarborough",
+  ],
+  "REG-MERSEYSIDE-WALES": ["Liverpool", "Cardiff", "Swansea", "Newport", "Pontypridd"],
+  "REG-SCOTLAND": [
+    "Glasgow",
+    "Aberdeen",
+    "Dundee",
+    "Edinburgh, Granton",
+    "Edinburgh, Sighthill",
+    "Inverness",
+    "Motherwell",
+  ],
+  "REG-UNASSIGNED": ["Dulwich", "Woolwich", "Hounslow", "Milton Keynes", "Watford", "Basildon"],
+  "REG-SOUTH-WEST": ["Bristol"],
+};
+
+const churches: Church[] = regions.flatMap((region) =>
+  churchLocations[region.id].map((location, index) => ({
+    id: `CH-${region.id.replace("REG-", "")}-${String(index + 1).padStart(2, "0")}`,
+    name: `Deeper Life Bible Church ${location}`,
+    location,
+    regionId: region.id,
+    region: region.name,
+    verification:
+      region.verification === "Pending Verification" ||
+      (region.id === "REG-WEST-MIDLANDS" && location === "Edgbaston")
+        ? "Pending Verification"
+        : "Verified",
+    note:
+      region.id === "REG-WEST-MIDLANDS" && location === "Edgbaston"
+        ? "Birmingham and Edgbaston may overlap; verify as separate congregations."
+        : undefined,
+  })),
+);
 
 const initialMembers: Member[] = [
   {
@@ -296,23 +460,25 @@ const emptyRegistration: RegistrationData = {
   country: "England",
   region: "",
   church: "",
+  regionId: "",
+  churchId: "",
 };
 
 const initialTransfers: TransferRecord[] = [
   {
     id: "TR-1001",
     memberId: "DLUK-2024-004",
-    fromChurch: "Leeds Church",
-    toChurch: "Manchester Church",
+    fromChurch: "Deeper Life Bible Church Leeds",
+    toChurch: "Deeper Life Bible Church Reddish",
     reason: "Relocated for work",
     status: "Pending",
     requestedAt: "2024-10-04",
   },
   {
     id: "TR-1002",
-    memberId: "DLUK-2024-006",
-    fromChurch: "London Central Church",
-    toChurch: "Croydon Church",
+    memberId: "DLUK-2024-001",
+    fromChurch: "Deeper Life Bible Church Plaistow",
+    toChurch: "Deeper Life Bible Church Clapham",
     reason: "Now worshipping closer to home",
     status: "Completed",
     requestedAt: "2024-09-18",
@@ -320,8 +486,8 @@ const initialTransfers: TransferRecord[] = [
   {
     id: "TR-1003",
     memberId: "DLUK-2024-012",
-    fromChurch: "Edinburgh Church",
-    toChurch: "Glasgow Church",
+    fromChurch: "Deeper Life Bible Church Edinburgh, Granton",
+    toChurch: "Deeper Life Bible Church Glasgow",
     reason: "",
     status: "Rejected",
     requestedAt: "2024-09-25",
@@ -722,7 +888,7 @@ function RegistrationScreen({
   const [data, setData] = useState<RegistrationData>({ ...emptyRegistration, email: initialEmail });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [created, setCreated] = useState<Member | null>(null);
-  const availableChurches = permittedChurches.filter((church) => church.region === data.region);
+  const availableChurches = permittedChurches.filter((church) => church.regionId === data.regionId);
   const titles = [
     "Personal details",
     "Contact information",
@@ -905,25 +1071,56 @@ function RegistrationScreen({
           )}
           {step === 4 && (
             <div className="form-grid">
-              <Field label="Church region" required error={errors.region}>
-                <select value={data.region} onChange={(e) => update("region", e.target.value)}>
+              <Field label="Select Region" required error={errors.region}>
+                <select
+                  value={data.regionId}
+                  onChange={(e) => {
+                    const selected = regions.find((region) => region.id === e.target.value);
+                    setData((current) => ({
+                      ...current,
+                      regionId: selected?.id ?? "",
+                      region: selected?.name ?? "",
+                      churchId: "",
+                      church: "",
+                    }));
+                    setErrors((current) => ({ ...current, region: "", church: "" }));
+                  }}
+                >
                   <option value="">Select a region</option>
-                  {[...new Set(permittedChurches.map((church) => church.region))].map((region) => (
-                    <option key={region}>{region}</option>
-                  ))}
+                  {regions
+                    .filter((region) =>
+                      permittedChurches.some((church) => church.regionId === region.id),
+                    )
+                    .map((region) => (
+                      <option key={region.id} value={region.id}>
+                        {region.name}
+                      </option>
+                    ))}
                 </select>
               </Field>
-              <Field label="Local Deeper Life church" required error={errors.church}>
+              <Field label="Select Your Church" required error={errors.church}>
                 <select
-                  value={data.church}
-                  onChange={(e) => update("church", e.target.value)}
-                  disabled={!data.region}
+                  value={data.churchId}
+                  onChange={(e) => {
+                    const selected = permittedChurches.find(
+                      (church) => church.id === e.target.value,
+                    );
+                    setData((current) => ({
+                      ...current,
+                      churchId: selected?.id ?? "",
+                      church: selected?.name ?? "",
+                    }));
+                    setErrors((current) => ({ ...current, church: "" }));
+                  }}
+                  disabled={!data.regionId}
                 >
                   <option value="">
-                    {data.region ? "Select your church" : "Choose a region first"}
+                    {data.regionId ? "Select your church" : "Choose a region first"}
                   </option>
                   {availableChurches.map((church) => (
-                    <option key={church.name}>{church.name}</option>
+                    <option key={church.id} value={church.id}>
+                      {church.name}
+                    </option>
                   ))}
                 </select>
               </Field>
@@ -1215,18 +1412,20 @@ function MembersDirectory({
   onAdd,
   viewMember,
   role,
+  availableChurches = churches,
 }: {
   members: Member[];
   onAdd: () => void;
   viewMember: (id: string) => void;
   role: Role;
+  availableChurches?: Church[];
 }) {
   const [query, setQuery] = useState("");
   const [church, setChurch] = useState("All churches");
   const filtered = members.filter(
     (member) =>
       `${member.firstName} ${member.lastName}`.toLowerCase().includes(query.toLowerCase()) &&
-      (church === "All churches" || member.church === church),
+      (church === "All churches" || member.churchId === church),
   );
 
   return (
@@ -1255,8 +1454,10 @@ function MembersDirectory({
           aria-label="Filter by church"
         >
           <option>All churches</option>
-          {churches.map((item) => (
-            <option key={item.name}>{item.name}</option>
+          {availableChurches.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name}
+            </option>
           ))}
         </select>
       </section>
@@ -1318,6 +1519,7 @@ function MemberProfile({
   onBack,
   onTransfer,
   permittedChurches = churches,
+  allChurches = churches,
 }: {
   member: Member;
   role: Role;
@@ -1325,6 +1527,7 @@ function MemberProfile({
   onBack: () => void;
   onTransfer: (toChurch: string, reason: string) => void;
   permittedChurches?: typeof churches;
+  allChurches?: Church[];
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(member);
@@ -1503,14 +1706,23 @@ function MemberProfile({
           </div>
           {editing ? (
             <select
-              value={draft.church}
+              value={draft.churchId ?? ""}
               onChange={(e) => {
-                const selected = permittedChurches.find((item) => item.name === e.target.value)!;
-                setDraft({ ...draft, church: selected.name, region: selected.region });
+                const selected = permittedChurches.find((item) => item.id === e.target.value)!;
+                setDraft({
+                  ...draft,
+                  churchId: selected.id,
+                  church: selected.name,
+                  regionId: selected.regionId,
+                  region: selected.region,
+                });
               }}
             >
+              {!draft.churchId && <option value="">Select a listed church</option>}
               {permittedChurches.map((item) => (
-                <option key={item.name}>{item.name}</option>
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
               ))}
             </select>
           ) : (
@@ -1520,7 +1732,7 @@ function MemberProfile({
               </div>
               <div>
                 <strong>{draft.church}</strong>
-                <span>{draft.region} Region</span>
+                <span>{draft.region}</span>
               </div>
             </div>
           )}
@@ -1596,7 +1808,7 @@ function MemberProfile({
                         placeholder="Search for a church..."
                       />
                       <datalist id="church-options">
-                        {churches
+                        {allChurches
                           .filter((item) => item.name !== member.church)
                           .map((item) => (
                             <option key={item.name} value={item.name}>
@@ -1619,7 +1831,7 @@ function MemberProfile({
                     </button>
                     <button
                       className="button button-primary"
-                      disabled={!churches.some((item) => item.name === transferChurch)}
+                      disabled={!allChurches.some((item) => item.name === transferChurch)}
                       onClick={() => {
                         onTransfer(transferChurch, transferReason);
                         setTransferSuccess(true);
@@ -1667,27 +1879,89 @@ function ChurchDirectory({
   members,
   viewMember,
   availableChurches = churches,
+  role,
+  onSaveChurch,
 }: {
   members: Member[];
   viewMember: (id: string) => void;
   availableChurches?: typeof churches;
+  role: Role;
+  onSaveChurch: (church: Church) => string | null;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [regionFilter, setRegionFilter] = useState("All regions");
+  const [editor, setEditor] = useState<Church | null>(null);
+  const [editorError, setEditorError] = useState("");
+  const filteredChurches = availableChurches.filter(
+    (church) =>
+      church.name.toLowerCase().includes(query.toLowerCase()) &&
+      (regionFilter === "All regions" || church.regionId === regionFilter),
+  );
   const grouped = useMemo(
     () =>
-      [...new Set(availableChurches.map((church) => church.region))].map((region) => ({
-        region,
-        churches: availableChurches.filter((church) => church.region === region),
-      })),
-    [availableChurches],
+      regions
+        .filter((region) => filteredChurches.some((church) => church.regionId === region.id))
+        .map((region) => ({
+          region,
+          churches: filteredChurches.filter((church) => church.regionId === region.id),
+        })),
+    [filteredChurches],
   );
-  const selectedMembers = selected ? members.filter((member) => member.church === selected) : [];
+  const selectedChurch = availableChurches.find((church) => church.id === selected);
+  const selectedMembers = selected ? members.filter((member) => member.churchId === selected) : [];
+
+  function openNewChurch() {
+    const region = regions[0];
+    setEditor({
+      id: `CH-CUSTOM-${Date.now()}`,
+      name: "Deeper Life Bible Church ",
+      location: "",
+      regionId: region.id,
+      region: region.name,
+      verification: "Pending Verification",
+    });
+    setEditorError("");
+  }
+
+  function saveEditor() {
+    if (!editor) return;
+    const location = editor.location.trim();
+    if (!location) {
+      setEditorError("Enter a church location");
+      return;
+    }
+    const region = regions.find((item) => item.id === editor.regionId)!;
+    const next = {
+      ...editor,
+      location,
+      name: `Deeper Life Bible Church ${location}`,
+      region: region.name,
+      verification:
+        region.verification === "Pending Verification"
+          ? "Pending Verification"
+          : editor.verification,
+    };
+    const error = onSaveChurch(next);
+    if (error) {
+      setEditorError(error);
+      return;
+    }
+    setEditor(null);
+  }
 
   return (
     <>
       <PageHeader
         title="Church directory"
-        description="Explore Deeper Life congregations and their registered members across the UK."
+        description="Working UK directory based on currently available church information."
+        action={
+          role === "Admin" ? (
+            <button className="button button-primary" onClick={openNewChurch}>
+              <Icon name="plus" size={17} /> Add church
+            </button>
+          ) : undefined
+        }
       />
       <section className="church-summary">
         <div>
@@ -1710,22 +1984,49 @@ function ChurchDirectory({
         </div>
         <p>Select a church to view its registered members.</p>
       </section>
+      <section className="directory-tools church-directory-tools">
+        <label className="search-box">
+          <Icon name="search" />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search church locations..."
+          />
+        </label>
+        <select
+          value={regionFilter}
+          onChange={(event) => setRegionFilter(event.target.value)}
+          aria-label="Filter churches by region"
+        >
+          <option value="All regions">All regions</option>
+          {regions
+            .filter((region) => availableChurches.some((church) => church.regionId === region.id))
+            .map((region) => (
+              <option key={region.id} value={region.id}>
+                {region.name}
+              </option>
+            ))}
+        </select>
+      </section>
       {grouped.map((group) => (
-        <section className="region-section" key={group.region}>
+        <section className="region-section" key={group.region.id}>
           <div className="region-heading">
-            <h2>{group.region}</h2>
+            <h2>{group.region.name}</h2>
             <span>
               {group.churches.length} {group.churches.length === 1 ? "church" : "churches"}
             </span>
+            {group.region.verification === "Pending Verification" && (
+              <span className="verification-badge">Pending Verification</span>
+            )}
           </div>
           <div className="church-grid">
             {group.churches.map((church) => {
-              const count = members.filter((member) => member.church === church.name).length;
+              const count = members.filter((member) => member.churchId === church.id).length;
               return (
                 <button
-                  key={church.name}
-                  className={`church-card ${selected === church.name ? "selected" : ""}`}
-                  onClick={() => setSelected(selected === church.name ? null : church.name)}
+                  key={church.id}
+                  className={`church-card ${selected === church.id ? "selected" : ""}`}
+                  onClick={() => setSelected(selected === church.id ? null : church.id)}
                 >
                   <div className="church-card-icon">
                     <Icon name="church" />
@@ -1740,6 +2041,9 @@ function ChurchDirectory({
                       <strong>{count}</strong>
                       <span>registered {count === 1 ? "member" : "members"}</span>
                     </div>
+                    {church.verification === "Pending Verification" && (
+                      <span className="verification-badge">Pending Verification</span>
+                    )}
                   </div>
                   <span className="round-arrow">
                     <Icon name="chevron" size={18} />
@@ -1750,20 +2054,33 @@ function ChurchDirectory({
           </div>
         </section>
       ))}
-      {selected && (
+      {selectedChurch && (
         <section className="selected-church-panel">
           <div className="card-header">
             <div>
               <p className="eyebrow">Selected church</p>
-              <h2>{selected}</h2>
+              <h2>{selectedChurch.name}</h2>
               <p>
                 {selectedMembers.length} registered{" "}
                 {selectedMembers.length === 1 ? "member" : "members"}
               </p>
             </div>
-            <button className="button button-ghost" onClick={() => setSelected(null)}>
-              Close
-            </button>
+            <div className="selected-church-actions">
+              {role === "Admin" && (
+                <button
+                  className="button button-secondary"
+                  onClick={() => {
+                    setEditor(selectedChurch);
+                    setEditorError("");
+                  }}
+                >
+                  <Icon name="edit" size={16} /> Edit church
+                </button>
+              )}
+              <button className="button button-ghost" onClick={() => setSelected(null)}>
+                Close
+              </button>
+            </div>
           </div>
           <div className="recent-list">
             {selectedMembers.length ? (
@@ -1790,19 +2107,95 @@ function ChurchDirectory({
           </div>
         </section>
       )}
+      {editor && (
+        <div className="modal-backdrop" role="presentation">
+          <section className="modal-card" role="dialog" aria-modal="true">
+            <div className="modal-heading">
+              <div>
+                <p className="eyebrow">Church administration</p>
+                <h2>
+                  {availableChurches.some((item) => item.id === editor.id)
+                    ? "Edit church"
+                    : "Add church"}
+                </h2>
+              </div>
+              <button className="close-modal" onClick={() => setEditor(null)}>
+                ×
+              </button>
+            </div>
+            <div className="transfer-form">
+              <Field label="Church location" required error={editorError}>
+                <input
+                  value={editor.location}
+                  onChange={(event) => {
+                    setEditor({ ...editor, location: event.target.value });
+                    setEditorError("");
+                  }}
+                  placeholder="e.g. Reading"
+                />
+              </Field>
+              <Field label="Assigned region" required>
+                <select
+                  value={editor.regionId}
+                  onChange={(event) => {
+                    const region = regions.find((item) => item.id === event.target.value)!;
+                    setEditor({ ...editor, regionId: region.id, region: region.name });
+                  }}
+                >
+                  {regions.map((region) => (
+                    <option key={region.id} value={region.id}>
+                      {region.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Verification status">
+                <select
+                  value={editor.verification}
+                  onChange={(event) =>
+                    setEditor({
+                      ...editor,
+                      verification: event.target.value as VerificationStatus,
+                    })
+                  }
+                >
+                  <option>Verified</option>
+                  <option>Pending Verification</option>
+                </select>
+              </Field>
+              <div className="modal-actions">
+                <button className="button button-ghost" onClick={() => setEditor(null)}>
+                  Cancel
+                </button>
+                <button className="button button-primary" onClick={saveEditor}>
+                  Save church
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
     </>
   );
 }
 
-function ReportsDashboard({ members, scope }: { members: Member[]; scope: AdminScope }) {
+function ReportsDashboard({
+  members,
+  scope,
+  churchData,
+}: {
+  members: Member[];
+  scope: AdminScope;
+  churchData: Church[];
+}) {
   const [region, setRegion] = useState("All regions");
   const [church, setChurch] = useState("All churches");
   const [dateRange, setDateRange] = useState("All time");
-  const availableRegions = [...new Set(members.map((member) => member.region))];
-  const availableChurches = churches.filter(
-    (item) =>
-      (region === "All regions" || item.region === region) &&
-      members.some((member) => member.church === item.name),
+  const availableRegions = regions.filter((item) =>
+    churchData.some((church) => church.regionId === item.id),
+  );
+  const availableChurches = churchData.filter(
+    (item) => region === "All regions" || item.regionId === region,
   );
   const latestDate = members.reduce(
     (latest, member) => (member.joined > latest ? member.joined : latest),
@@ -1813,15 +2206,15 @@ function ReportsDashboard({ members, scope }: { members: Member[]; scope: AdminS
   if (dateRange === "Last 3 months") cutoff.setMonth(cutoff.getMonth() - 2, 1);
   if (dateRange === "Last 6 months") cutoff.setMonth(cutoff.getMonth() - 5, 1);
   const filtered = members.filter((member) => {
-    const inRegion = region === "All regions" || member.region === region;
-    const inChurch = church === "All churches" || member.church === church;
+    const inRegion = region === "All regions" || member.regionId === region;
+    const inChurch = church === "All churches" || member.churchId === church;
     const inDate = dateRange === "All time" || new Date(`${member.joined}T12:00:00`) >= cutoff;
     return inRegion && inChurch && inDate;
   });
   const active = filtered.filter((member) => member.status === "Active").length;
   const latestMonth = latestDate.slice(0, 7);
   const newThisMonth = filtered.filter((member) => member.joined.startsWith(latestMonth)).length;
-  const churchCount = new Set(filtered.map((member) => member.church)).size;
+  const churchCount = church === "All churches" ? availableChurches.length : 1;
   const monthly = [...new Set(filtered.map((member) => member.joined.slice(0, 7)))]
     .sort()
     .map((month) => ({
@@ -1836,9 +2229,9 @@ function ReportsDashboard({ members, scope }: { members: Member[]; scope: AdminS
       return `${x},${y}`;
     })
     .join(" ");
-  const regionData = availableRegions.map((name) => ({
-    name,
-    count: filtered.filter((member) => member.region === name).length,
+  const regionData = availableRegions.map((item) => ({
+    name: item.name,
+    count: filtered.filter((member) => member.regionId === item.id).length,
   }));
   const maxRegion = Math.max(...regionData.map((item) => item.count), 1);
   const statusData = (["Active", "Pending", "Inactive"] as Status[]).map((status) => ({
@@ -1900,7 +2293,9 @@ function ReportsDashboard({ members, scope }: { members: Member[]; scope: AdminS
           >
             <option>All regions</option>
             {availableRegions.map((item) => (
-              <option key={item}>{item}</option>
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
             ))}
           </select>
         </Field>
@@ -1908,7 +2303,9 @@ function ReportsDashboard({ members, scope }: { members: Member[]; scope: AdminS
           <select value={church} onChange={(event) => setChurch(event.target.value)}>
             <option>All churches</option>
             {availableChurches.map((item) => (
-              <option key={item.name}>{item.name}</option>
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
             ))}
           </select>
         </Field>
@@ -2039,18 +2436,20 @@ function RegionsManagement({
   members,
   scope,
   viewMember,
+  churchData,
 }: {
   members: Member[];
   scope: AdminScope;
   viewMember: (id: string) => void;
+  churchData: Church[];
 }) {
-  const allowedRegions = [...new Set(members.map((member) => member.region))];
-  const [selectedRegion, setSelectedRegion] = useState(allowedRegions[0] ?? "");
-  const regionChurches = churches.filter(
-    (church) =>
-      church.region === selectedRegion && members.some((member) => member.church === church.name),
+  const allowedRegions = regions.filter((region) =>
+    churchData.some((church) => church.regionId === region.id),
   );
-  const regionMembers = members.filter((member) => member.region === selectedRegion);
+  const [selectedRegion, setSelectedRegion] = useState(allowedRegions[0]?.id ?? "");
+  const selectedRegionData = regions.find((region) => region.id === selectedRegion);
+  const regionChurches = churchData.filter((church) => church.regionId === selectedRegion);
+  const regionMembers = members.filter((member) => member.regionId === selectedRegion);
 
   return (
     <>
@@ -2066,26 +2465,31 @@ function RegionsManagement({
             {scope === "National Administrator"
               ? "You can view all UK regions, churches and national statistics."
               : scope === "Regional Administrator"
-                ? "Prototype assignment: London Region."
-                : "Prototype assignment: London Central Church."}
+                ? "Prototype assignment: Borough Region."
+                : "Prototype assignment: Deeper Life Bible Church Clapham."}
           </span>
         </div>
       </div>
       <section className="regions-grid">
         {allowedRegions.map((region) => {
-          const regionMemberCount = members.filter((member) => member.region === region).length;
-          const regionChurchCount = new Set(
-            members.filter((member) => member.region === region).map((member) => member.church),
-          ).size;
+          const regionMemberCount = members.filter(
+            (member) => member.regionId === region.id,
+          ).length;
+          const regionChurchCount = churchData.filter(
+            (church) => church.regionId === region.id,
+          ).length;
           return (
             <article
-              className={`region-card ${selectedRegion === region ? "selected" : ""}`}
-              key={region}
+              className={`region-card ${selectedRegion === region.id ? "selected" : ""}`}
+              key={region.id}
             >
               <div className="region-card-icon">
                 <Icon name="regions" />
               </div>
-              <h2>{region}</h2>
+              <h2>{region.name}</h2>
+              {region.verification === "Pending Verification" && (
+                <span className="verification-badge">Pending Verification</span>
+              )}
               <div className="region-card-stats">
                 <span>
                   <strong>{regionChurchCount}</strong> Churches
@@ -2096,9 +2500,9 @@ function RegionsManagement({
               </div>
               <button
                 className="button button-secondary button-full"
-                onClick={() => setSelectedRegion(region)}
+                onClick={() => setSelectedRegion(region.id)}
               >
-                View Region <Icon name="arrow" size={16} />
+                View Churches <Icon name="arrow" size={16} />
               </button>
             </article>
           );
@@ -2109,18 +2513,26 @@ function RegionsManagement({
           <div className="region-detail-header">
             <div>
               <p className="eyebrow">Selected region</p>
-              <h2>{selectedRegion}</h2>
+              <h2>{selectedRegionData?.name}</h2>
               <p>
                 {regionChurches.length} churches · {regionMembers.length} registered members ·{" "}
                 {regionMembers.filter((member) => member.status === "Active").length} active
               </p>
+              {selectedRegionData?.headquarters && (
+                <p className="region-headquarters">
+                  Regional Headquarters: {selectedRegionData.headquarters}
+                </p>
+              )}
+              {selectedRegionData?.note && (
+                <p className="region-headquarters">{selectedRegionData.note}</p>
+              )}
             </div>
           </div>
           <div className="regional-church-list">
             {regionChurches.map((church) => {
-              const churchMembers = members.filter((member) => member.church === church.name);
+              const churchMembers = members.filter((member) => member.churchId === church.id);
               return (
-                <article key={church.name}>
+                <article key={church.id}>
                   <div className="regional-church-heading">
                     <span>
                       <Icon name="church" />
@@ -2131,6 +2543,11 @@ function RegionsManagement({
                     </div>
                     <strong>{churchMembers.length} members</strong>
                   </div>
+                  {church.verification === "Pending Verification" && (
+                    <span className="verification-badge regional-verification">
+                      Pending Verification
+                    </span>
+                  )}
                   <div className="regional-member-chips">
                     {churchMembers.map((member) => (
                       <button key={member.id} onClick={() => viewMember(member.id)}>
@@ -2427,13 +2844,54 @@ function AppShell({
   );
 }
 
+function normaliseMemberChurch(member: Member, directory: Church[]): Member {
+  const linked = member.churchId
+    ? directory.find((church) => church.id === member.churchId)
+    : undefined;
+  if (linked) {
+    return {
+      ...member,
+      church: linked.name,
+      region: linked.region,
+      churchId: linked.id,
+      regionId: linked.regionId,
+    };
+  }
+  const legacyLocation = member.church
+    .replace(/^Deeper Life Bible Church /i, "")
+    .replace(/ Church$/i, "")
+    .replace(/^London Central$/i, "Clapham")
+    .replace(/^Birmingham Central$/i, "Birmingham");
+  const match = directory.find(
+    (church) => church.location.toLowerCase() === legacyLocation.toLowerCase(),
+  );
+  return match
+    ? {
+        ...member,
+        church: match.name,
+        region: match.region,
+        churchId: match.id,
+        regionId: match.regionId,
+      }
+    : member;
+}
+
 export default function App() {
+  const [churchDirectory, setChurchDirectory] = useState<Church[]>(() => {
+    try {
+      const saved = localStorage.getItem("dlc-churches-v2");
+      return saved ? JSON.parse(saved) : churches;
+    } catch {
+      return churches;
+    }
+  });
   const [members, setMembers] = useState<Member[]>(() => {
     try {
       const saved = localStorage.getItem("dlc-members");
-      return saved ? JSON.parse(saved) : initialMembers;
+      const records: Member[] = saved ? JSON.parse(saved) : initialMembers;
+      return records.map((member) => normaliseMemberChurch(member, churchDirectory));
     } catch {
-      return initialMembers;
+      return initialMembers.map((member) => normaliseMemberChurch(member, churchDirectory));
     }
   });
   const [screen, setScreen] = useState<Screen>("login");
@@ -2458,6 +2916,42 @@ export default function App() {
     } catch {
       /* State remains functional without storage. */
     }
+  }
+
+  function persistChurches(next: Church[]) {
+    setChurchDirectory(next);
+    try {
+      localStorage.setItem("dlc-churches-v2", JSON.stringify(next));
+    } catch {
+      /* State remains functional without storage. */
+    }
+  }
+
+  function saveChurch(church: Church) {
+    const duplicate = churchDirectory.find(
+      (item) =>
+        item.id !== church.id &&
+        item.location.trim().toLowerCase() === church.location.trim().toLowerCase(),
+    );
+    if (duplicate) return "A church with this location already exists";
+    const exists = churchDirectory.some((item) => item.id === church.id);
+    const next = exists
+      ? churchDirectory.map((item) => (item.id === church.id ? church : item))
+      : [...churchDirectory, church];
+    persistChurches(next);
+    persist(
+      members.map((member) =>
+        member.churchId === church.id
+          ? {
+              ...member,
+              church: church.name,
+              region: church.region,
+              regionId: church.regionId,
+            }
+          : member,
+      ),
+    );
+    return null;
   }
 
   function persistTransfers(next: TransferRecord[]) {
@@ -2507,11 +3001,14 @@ export default function App() {
   }
 
   function requestTransfer(member: Member, toChurch: string, reason: string) {
+    const destination = churchDirectory.find((church) => church.name === toChurch);
     const next: TransferRecord = {
       id: `TR-${String(Date.now()).slice(-6)}`,
       memberId: member.id,
       fromChurch: member.church,
       toChurch,
+      fromChurchId: member.churchId,
+      toChurchId: destination?.id,
       reason,
       status: "Pending",
       requestedAt: new Date().toISOString().slice(0, 10),
@@ -2524,7 +3021,9 @@ export default function App() {
       transfers.map((item) => (item.id === transfer.id ? { ...item, status } : item)),
     );
     if (status === "Approved") {
-      const destination = churches.find((church) => church.name === transfer.toChurch);
+      const destination = churchDirectory.find(
+        (church) => church.id === transfer.toChurchId || church.name === transfer.toChurch,
+      );
       if (!destination) return;
       persist(
         members.map((member) =>
@@ -2533,6 +3032,8 @@ export default function App() {
                 ...member,
                 church: destination.name,
                 region: destination.region,
+                churchId: destination.id,
+                regionId: destination.regionId,
                 city: destination.location.split(",")[0],
                 transferHistory: [
                   ...(member.transferHistory ?? []),
@@ -2560,18 +3061,18 @@ export default function App() {
       : adminScope === "National Administrator"
         ? members
         : adminScope === "Regional Administrator"
-          ? members.filter((member) => member.region === "London")
-          : members.filter((member) => member.church === "London Central Church");
+          ? members.filter((member) => member.regionId === "REG-BOROUGH")
+          : members.filter((member) => member.churchId === "CH-BOROUGH-01");
   const scopedMemberIds = new Set(scopedMembers.map((member) => member.id));
   const scopedTransfers = transfers.filter((transfer) => scopedMemberIds.has(transfer.memberId));
   const scopedChurches =
     role === "Member"
-      ? churches.filter((church) => church.name === members[0].church)
+      ? churchDirectory.filter((church) => church.id === members[0].churchId)
       : adminScope === "National Administrator"
-        ? churches
+        ? churchDirectory
         : adminScope === "Regional Administrator"
-          ? churches.filter((church) => church.region === "London")
-          : churches.filter((church) => church.name === "London Central Church");
+          ? churchDirectory.filter((church) => church.regionId === "REG-BOROUGH")
+          : churchDirectory.filter((church) => church.id === "CH-BOROUGH-01");
 
   if (screen === "login")
     return (
@@ -2593,7 +3094,7 @@ export default function App() {
       <RegistrationScreen
         onCancel={closeRegistration}
         onComplete={finishRegistration}
-        permittedChurches={authenticated ? scopedChurches : churches}
+        permittedChurches={authenticated ? scopedChurches : churchDirectory}
       />
     );
 
@@ -2626,6 +3127,7 @@ export default function App() {
           role={role}
           onAdd={openRegistration}
           viewMember={viewMember}
+          availableChurches={scopedChurches}
         />
       )}
       {screen === "profile" && (
@@ -2639,6 +3141,7 @@ export default function App() {
           }
           onTransfer={(toChurch, reason) => requestTransfer(selectedMember, toChurch, reason)}
           permittedChurches={scopedChurches}
+          allChurches={churchDirectory}
         />
       )}
       {screen === "churches" && (
@@ -2646,10 +3149,12 @@ export default function App() {
           members={scopedMembers}
           viewMember={viewMember}
           availableChurches={scopedChurches}
+          role={role}
+          onSaveChurch={saveChurch}
         />
       )}
       {screen === "reports" && role === "Admin" && (
-        <ReportsDashboard members={scopedMembers} scope={adminScope} />
+        <ReportsDashboard members={scopedMembers} scope={adminScope} churchData={scopedChurches} />
       )}
       {screen === "regions" && role === "Admin" && (
         <RegionsManagement
@@ -2657,6 +3162,7 @@ export default function App() {
           members={scopedMembers}
           scope={adminScope}
           viewMember={viewMember}
+          churchData={scopedChurches}
         />
       )}
       {screen === "transfers" && (
