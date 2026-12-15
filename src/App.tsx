@@ -53,6 +53,11 @@ type Member = {
 
 type RegistrationData = Omit<Member, "id" | "status" | "joined">;
 
+const demoCredentials = {
+  Admin: { email: "admin@deeperlife.uk", password: "Admin123!" },
+  Member: { email: "grace@deeperlife.uk", password: "Member123!" },
+} satisfies Record<Role, { email: string; password: string }>;
+
 const churches = [
   { name: "London Central Church", region: "London", location: "Peckham, London" },
   { name: "Croydon Church", region: "London", location: "Croydon, London" },
@@ -582,8 +587,21 @@ function LoginScreen({
     const next: typeof errors = {};
     if (!/^\S+@\S+\.\S+$/.test(email)) next.email = "Enter a valid email address";
     if (password.length < 6) next.password = "Password must be at least 6 characters";
+    if (
+      !Object.keys(next).length &&
+      (email.toLowerCase() !== demoCredentials[role].email ||
+        password !== demoCredentials[role].password)
+    ) {
+      next.password = `These details do not match the ${role.toLowerCase()} demo account`;
+    }
     setErrors(next);
     if (!Object.keys(next).length) onLogin();
+  }
+
+  function useDemoLogin() {
+    setEmail(demoCredentials[role].email);
+    setPassword(demoCredentials[role].password);
+    setErrors({});
   }
 
   return (
@@ -628,6 +646,16 @@ function LoginScreen({
           <p className="eyebrow">Welcome back</p>
           <h2>Sign in to your account</h2>
           <p className="subtle">Enter your details to continue to Deeper Life Connect.</p>
+          <div className="demo-credentials">
+            <div>
+              <span>{role} demo login</span>
+              <strong>{demoCredentials[role].email}</strong>
+              <code>{demoCredentials[role].password}</code>
+            </div>
+            <button type="button" onClick={useDemoLogin}>
+              Use details
+            </button>
+          </div>
           <form onSubmit={submit}>
             <Field label="Email address" required error={errors.email}>
               <input
@@ -992,12 +1020,14 @@ function Dashboard({
   onAdd,
   navigate,
   viewMember,
+  onApprove,
 }: {
   members: Member[];
   role: Role;
   onAdd: () => void;
   navigate: (screen: Screen) => void;
   viewMember: (id: string) => void;
+  onApprove: (id: string) => void;
 }) {
   const active = members.filter((member) => member.status === "Active").length;
   const stats = [
@@ -1110,7 +1140,28 @@ function Dashboard({
                   </strong>
                   <small>{member.church}</small>
                 </span>
-                <StatusBadge status={member.status} />
+                {role === "Admin" && member.status === "Pending" ? (
+                  <span
+                    className="approve-member-button"
+                    role="button"
+                    tabIndex={0}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onApprove(member.id);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onApprove(member.id);
+                      }
+                    }}
+                  >
+                    <Icon name="check" size={14} /> Approve
+                  </span>
+                ) : (
+                  <StatusBadge status={member.status} />
+                )}
                 <Icon name="chevron" size={18} />
               </button>
             ))}
@@ -2489,6 +2540,10 @@ export default function App() {
     }
   }
 
+  function approveMember(id: string) {
+    persist(members.map((member) => (member.id === id ? { ...member, status: "Active" } : member)));
+  }
+
   const selectedMember = members.find((member) => member.id === selectedMemberId) ?? members[0];
   const scopedMembers =
     role === "Member"
@@ -2518,7 +2573,10 @@ export default function App() {
           setAuthenticated(true);
           setScreen("dashboard");
         }}
-        onRegister={openRegistration}
+        onRegister={() => {
+          changeRole("Member");
+          openRegistration();
+        }}
       />
     );
   if (screen === "register")
@@ -2550,6 +2608,7 @@ export default function App() {
           onAdd={openRegistration}
           navigate={navigate}
           viewMember={viewMember}
+          onApprove={approveMember}
         />
       )}
       {screen === "members" && (

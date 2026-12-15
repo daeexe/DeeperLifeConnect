@@ -431,6 +431,52 @@
   font-size: 14px;
   line-height: 1.6;
 }
+.demo-credentials {
+  margin: -11px 0 22px;
+  padding: 12px 13px;
+  border: 1px solid #dce6ef;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--blue-light);
+}
+.demo-credentials > div {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.demo-credentials span {
+  color: var(--blue);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+.demo-credentials strong,
+.demo-credentials code {
+  overflow: hidden;
+  color: var(--navy);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.demo-credentials code {
+  color: var(--muted);
+  font-family: "Inter", sans-serif;
+}
+.demo-credentials button {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: white;
+  color: var(--blue);
+  box-shadow: 0 2px 8px rgba(20, 45, 78, 0.08);
+  font-size: 9px;
+  font-weight: 700;
+}
 .auth-card form {
   display: grid;
   gap: 18px;
@@ -1115,6 +1161,18 @@
 }
 .status-inactive {
   color: #8c949d;
+}
+.approve-member-button {
+  padding: 6px 8px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #eaf6ef;
+  color: var(--green);
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 .quick-card {
   padding-bottom: 10px;
