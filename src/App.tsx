@@ -9,7 +9,9 @@ type Screen =
   | "churches"
   | "reports"
   | "regions"
-  | "transfers";
+  | "transfers"
+  | "settings"
+  | "restricted";
 type Role = "Admin" | "Member";
 type AdminScope =
   | "National Administrator"
@@ -78,9 +80,20 @@ type Member = {
 type RegistrationData = Omit<Member, "id" | "status" | "joined">;
 
 const demoCredentials = {
-  Admin: { email: "admin@deeperlife.uk", password: "Admin123!" },
   Member: { email: "grace@deeperlife.uk", password: "Member123!" },
-} satisfies Record<Role, { email: string; password: string }>;
+  "Local Church Administrator": {
+    email: "local.admin@deeperlife.uk",
+    password: "Local123!",
+  },
+  "Regional Administrator": {
+    email: "regional.admin@deeperlife.uk",
+    password: "Regional123!",
+  },
+  "National Administrator": {
+    email: "national.admin@deeperlife.uk",
+    password: "National123!",
+  },
+} satisfies Record<"Member" | AdminScope, { email: string; password: string }>;
 
 const regions: Region[] = [
   {
@@ -602,6 +615,18 @@ const iconPaths: Record<string, ReactNode> = {
       <path d="M5 21h14" />
     </>
   ),
+  settings: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1A1.7 1.7 0 0 0 9 4a1.7 1.7 0 0 0 1-1.6v-.2h4v.2A1.7 1.7 0 0 0 15 4a1.7 1.7 0 0 0 1.9.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="4" y="10" width="16" height="11" rx="2" />
+      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+    </>
+  ),
 };
 
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
@@ -638,17 +663,20 @@ function Logo({ compact = false }: { compact?: boolean }) {
 
 function RoleSwitch({ role, setRole }: { role: Role; setRole: (role: Role) => void }) {
   return (
-    <div className="role-switch" aria-label="Demo role switch">
-      {(["Member", "Admin"] as Role[]).map((item) => (
-        <button
-          key={item}
-          type="button"
-          className={role === item ? "active" : ""}
-          onClick={() => setRole(item)}
-        >
-          {item}
-        </button>
-      ))}
+    <div className="demo-role-control">
+      <span className="demo-mode-label">Demo Mode Only</span>
+      <div className="role-switch" aria-label="Demo mode role switch">
+        {(["Member", "Admin"] as Role[]).map((item) => (
+          <button
+            key={item}
+            type="button"
+            className={role === item ? "active" : ""}
+            onClick={() => setRole(item)}
+          >
+            {item}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -738,15 +766,21 @@ function LoginScreen({
   onRegister,
   role,
   setRole,
+  adminScope,
+  setAdminScope,
 }: {
   onLogin: () => void;
   onRegister: () => void;
   role: Role;
   setRole: (role: Role) => void;
+  adminScope: AdminScope;
+  setAdminScope: (scope: AdminScope) => void;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const credential = demoCredentials[role === "Member" ? "Member" : adminScope];
+  const accountLabel = role === "Member" ? "Demo Member" : `Demo ${adminScope}`;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -755,8 +789,7 @@ function LoginScreen({
     if (password.length < 6) next.password = "Password must be at least 6 characters";
     if (
       !Object.keys(next).length &&
-      (email.toLowerCase() !== demoCredentials[role].email ||
-        password !== demoCredentials[role].password)
+      (email.toLowerCase() !== credential.email || password !== credential.password)
     ) {
       next.password = `These details do not match the ${role.toLowerCase()} demo account`;
     }
@@ -765,8 +798,8 @@ function LoginScreen({
   }
 
   function useDemoLogin() {
-    setEmail(demoCredentials[role].email);
-    setPassword(demoCredentials[role].password);
+    setEmail(credential.email);
+    setPassword(credential.password);
     setErrors({});
   }
 
@@ -806,17 +839,21 @@ function LoginScreen({
         </div>
         <div className="auth-card">
           <div className="auth-topline">
-            <span>View prototype as</span>
             <RoleSwitch role={role} setRole={setRole} />
           </div>
+          {role === "Admin" && (
+            <div className="login-admin-scope">
+              <AdminScopeSelect value={adminScope} onChange={setAdminScope} />
+            </div>
+          )}
           <p className="eyebrow">Welcome back</p>
           <h2>Sign in to your account</h2>
           <p className="subtle">Enter your details to continue to Deeper Life Connect.</p>
           <div className="demo-credentials">
             <div>
-              <span>{role} demo login</span>
-              <strong>{demoCredentials[role].email}</strong>
-              <code>{demoCredentials[role].password}</code>
+              <span>{accountLabel}</span>
+              <strong>{credential.email}</strong>
+              <code>{credential.password}</code>
             </div>
             <button type="button" onClick={useDemoLogin}>
               Use details
@@ -1407,6 +1444,171 @@ function Dashboard({
   );
 }
 
+function MemberHome({ member, navigate }: { member: Member; navigate: (screen: Screen) => void }) {
+  return (
+    <>
+      <PageHeader
+        title={`Welcome back, ${member.firstName}`}
+        description="Your private member area. Only your own membership information is shown here."
+      />
+      <section className="welcome-banner member-welcome-banner">
+        <div>
+          <p className="eyebrow light">My church community</p>
+          <h2>{member.church}</h2>
+          <p>
+            Your membership information is private and visible only to you and authorised
+            administrators.
+          </p>
+        </div>
+        <div className="banner-symbol">
+          <span>†</span>
+        </div>
+      </section>
+      <section className="member-home-grid">
+        <article className="content-card member-summary-card">
+          <div className="section-title">
+            <span>
+              <Icon name="profile" />
+            </span>
+            <div>
+              <h2>My membership</h2>
+              <p>Your personal record</p>
+            </div>
+          </div>
+          <div className="member-private-summary">
+            <Avatar member={member} size="lg" />
+            <div>
+              <strong>
+                {member.firstName} {member.lastName}
+              </strong>
+              <span>{member.id}</span>
+              <StatusBadge status={member.status} />
+            </div>
+          </div>
+          <button className="button button-primary button-full" onClick={() => navigate("profile")}>
+            View my profile <Icon name="arrow" size={17} />
+          </button>
+        </article>
+        <article className="content-card member-actions-card">
+          <div className="card-header">
+            <div>
+              <h2>What would you like to do?</h2>
+              <p>Private member actions</p>
+            </div>
+          </div>
+          <button onClick={() => navigate("churches")}>
+            <span>
+              <Icon name="church" />
+            </span>
+            <div>
+              <strong>Browse churches</strong>
+              <small>View public church locations</small>
+            </div>
+            <Icon name="chevron" size={17} />
+          </button>
+          <button onClick={() => navigate("transfers")}>
+            <span>
+              <Icon name="transfer" />
+            </span>
+            <div>
+              <strong>My transfer requests</strong>
+              <small>View only your own request status</small>
+            </div>
+            <Icon name="chevron" size={17} />
+          </button>
+          <button onClick={() => navigate("settings")}>
+            <span>
+              <Icon name="settings" />
+            </span>
+            <div>
+              <strong>Privacy settings</strong>
+              <small>Review your demo access</small>
+            </div>
+            <Icon name="chevron" size={17} />
+          </button>
+        </article>
+      </section>
+    </>
+  );
+}
+
+function AccessRestricted({ onReturn }: { onReturn: () => void }) {
+  return (
+    <section className="restricted-card">
+      <div className="restricted-icon">
+        <Icon name="lock" size={30} />
+      </div>
+      <p className="eyebrow">Private membership data</p>
+      <h1>Access Restricted</h1>
+      <p>You do not have permission to view this information.</p>
+      <button className="button button-primary" onClick={onReturn}>
+        Return to Dashboard
+      </button>
+    </section>
+  );
+}
+
+function SettingsScreen({
+  role,
+  adminScope,
+  onLogout,
+}: {
+  role: Role;
+  adminScope: AdminScope;
+  onLogout: () => void;
+}) {
+  return (
+    <>
+      <PageHeader
+        title="Settings"
+        description="Review your current prototype access and privacy information."
+      />
+      <section className="settings-grid">
+        <article className="content-card settings-card">
+          <div className="section-title">
+            <span>
+              <Icon name="lock" />
+            </span>
+            <div>
+              <h2>Privacy & access</h2>
+              <p>Least-privilege demo permissions</p>
+            </div>
+          </div>
+          <dl>
+            <div>
+              <dt>Current access</dt>
+              <dd>{role === "Member" ? "Normal Member" : adminScope}</dd>
+            </div>
+            <div>
+              <dt>Data visibility</dt>
+              <dd>
+                {role === "Member"
+                  ? "Your own personal record only"
+                  : adminScope === "National Administrator"
+                    ? "All fictional UK membership records"
+                    : adminScope === "Regional Administrator"
+                      ? "Borough Region fictional records only"
+                      : "Clapham church fictional records only"}
+              </dd>
+            </div>
+          </dl>
+          <div className="security-callout">
+            <strong>Prototype security notice</strong>
+            <p>
+              This demonstration uses fictional local data and client-side restrictions. A
+              production service must enforce authentication, permissions, secure database rules,
+              and audit logs on the server.
+            </p>
+          </div>
+          <button className="button button-secondary" onClick={onLogout}>
+            <Icon name="logout" size={17} /> Sign out
+          </button>
+        </article>
+      </section>
+    </>
+  );
+}
+
 function MembersDirectory({
   members,
   onAdd,
@@ -1547,7 +1749,7 @@ function MemberProfile({
   return (
     <>
       <button className="back-link" onClick={onBack}>
-        <Icon name="back" size={18} /> Back to members
+        <Icon name="back" size={18} /> {role === "Admin" ? "Back to members" : "Back to dashboard"}
       </button>
       <section className="profile-hero">
         <div className="profile-identity">
@@ -1569,11 +1771,9 @@ function MemberProfile({
             <button className="button button-secondary" onClick={() => setTransferOpen(true)}>
               <Icon name="transfer" size={17} /> Request Church Transfer
             </button>
-            {role === "Admin" && (
-              <button className="button button-secondary" onClick={() => setEditing(true)}>
-                <Icon name="edit" size={17} /> Edit profile
-              </button>
-            )}
+            <button className="button button-secondary" onClick={() => setEditing(true)}>
+              <Icon name="edit" size={17} /> Edit profile
+            </button>
           </div>
         )}
         {editing && (
@@ -1625,7 +1825,7 @@ function MemberProfile({
             <ProfileField label="Membership ID" value={draft.id} />
             <label className="profile-field">
               <span>Membership status</span>
-              {editing ? (
+              {editing && role === "Admin" ? (
                 <select
                   value={draft.status}
                   onChange={(e) => setDraft({ ...draft, status: e.target.value as Status })}
@@ -1704,7 +1904,7 @@ function MemberProfile({
               <p>Member’s local congregation</p>
             </div>
           </div>
-          {editing ? (
+          {editing && role === "Admin" ? (
             <select
               value={draft.churchId ?? ""}
               onChange={(e) => {
@@ -1881,12 +2081,14 @@ function ChurchDirectory({
   availableChurches = churches,
   role,
   onSaveChurch,
+  canManageChurches,
 }: {
   members: Member[];
   viewMember: (id: string) => void;
   availableChurches?: typeof churches;
   role: Role;
   onSaveChurch: (church: Church) => string | null;
+  canManageChurches: boolean;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -1956,7 +2158,7 @@ function ChurchDirectory({
         title="Church directory"
         description="Working UK directory based on currently available church information."
         action={
-          role === "Admin" ? (
+          canManageChurches ? (
             <button className="button button-primary" onClick={openNewChurch}>
               <Icon name="plus" size={17} /> Add church
             </button>
@@ -2037,10 +2239,14 @@ function ChurchDirectory({
                     <p>
                       <Icon name="location" size={15} /> {church.location}
                     </p>
-                    <div>
-                      <strong>{count}</strong>
-                      <span>registered {count === 1 ? "member" : "members"}</span>
-                    </div>
+                    {role === "Admin" ? (
+                      <div>
+                        <strong>{count}</strong>
+                        <span>registered {count === 1 ? "member" : "members"}</span>
+                      </div>
+                    ) : (
+                      <div className="public-church-label">Public church location</div>
+                    )}
                     {church.verification === "Pending Verification" && (
                       <span className="verification-badge">Pending Verification</span>
                     )}
@@ -2061,12 +2267,13 @@ function ChurchDirectory({
               <p className="eyebrow">Selected church</p>
               <h2>{selectedChurch.name}</h2>
               <p>
-                {selectedMembers.length} registered{" "}
-                {selectedMembers.length === 1 ? "member" : "members"}
+                {role === "Admin"
+                  ? `${selectedMembers.length} registered ${selectedMembers.length === 1 ? "member" : "members"}`
+                  : `${selectedChurch.region} · ${selectedChurch.location}`}
               </p>
             </div>
             <div className="selected-church-actions">
-              {role === "Admin" && (
+              {canManageChurches && (
                 <button
                   className="button button-secondary"
                   onClick={() => {
@@ -2082,29 +2289,31 @@ function ChurchDirectory({
               </button>
             </div>
           </div>
-          <div className="recent-list">
-            {selectedMembers.length ? (
-              selectedMembers.map((member) => (
-                <button
-                  key={member.id}
-                  className="recent-member"
-                  onClick={() => viewMember(member.id)}
-                >
-                  <Avatar member={member} size="sm" />
-                  <span>
-                    <strong>
-                      {member.firstName} {member.lastName}
-                    </strong>
-                    <small>{member.id}</small>
-                  </span>
-                  <StatusBadge status={member.status} />
-                  <Icon name="chevron" size={18} />
-                </button>
-              ))
-            ) : (
-              <p className="no-members">No members are currently registered at this church.</p>
-            )}
-          </div>
+          {role === "Admin" && (
+            <div className="recent-list">
+              {selectedMembers.length ? (
+                selectedMembers.map((member) => (
+                  <button
+                    key={member.id}
+                    className="recent-member"
+                    onClick={() => viewMember(member.id)}
+                  >
+                    <Avatar member={member} size="sm" />
+                    <span>
+                      <strong>
+                        {member.firstName} {member.lastName}
+                      </strong>
+                      <small>{member.id}</small>
+                    </span>
+                    <StatusBadge status={member.status} />
+                    <Icon name="chevron" size={18} />
+                  </button>
+                ))
+              ) : (
+                <p className="no-members">No members are currently registered at this church.</p>
+              )}
+            </div>
+          )}
         </section>
       )}
       {editor && (
@@ -2715,22 +2924,32 @@ function AppShell({
   children: ReactNode;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
-  const primaryNav = [
-    { screen: "dashboard" as Screen, label: "Home", icon: "home" },
-    { screen: "members" as Screen, label: "Members", icon: "members" },
-    { screen: "churches" as Screen, label: "Churches", icon: "church" },
-    { screen: "profile" as Screen, label: "Profile", icon: "profile" },
-  ];
-  const additionalNav = [
-    ...(role === "Admin"
+  const primaryNav =
+    role === "Member"
+      ? [
+          { screen: "dashboard" as Screen, label: "Home", icon: "home" },
+          { screen: "profile" as Screen, label: "My Profile", icon: "profile" },
+          { screen: "churches" as Screen, label: "Churches", icon: "church" },
+          { screen: "settings" as Screen, label: "Settings", icon: "settings" },
+        ]
+      : [
+          { screen: "dashboard" as Screen, label: "Dashboard", icon: "home" },
+          { screen: "members" as Screen, label: "Members", icon: "members" },
+          { screen: "churches" as Screen, label: "Churches", icon: "church" },
+          { screen: "settings" as Screen, label: "Settings", icon: "settings" },
+        ];
+  const additionalNav =
+    role === "Admin"
       ? [
           { screen: "reports" as Screen, label: "Reports", icon: "reports" },
-          { screen: "regions" as Screen, label: "Regions", icon: "regions" },
+          ...(adminScope !== "Local Church Administrator"
+            ? [{ screen: "regions" as Screen, label: "Regions", icon: "regions" }]
+            : []),
+          { screen: "transfers" as Screen, label: "Transfers", icon: "transfer" },
         ]
-      : []),
-    { screen: "transfers" as Screen, label: "Transfers", icon: "transfer" },
-  ];
-  const desktopNav = [...primaryNav.slice(0, 3), ...additionalNav, primaryNav[3]];
+      : [];
+  const desktopNav =
+    role === "Admin" ? [...primaryNav.slice(0, 3), ...additionalNav, primaryNav[3]] : primaryNav;
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -2753,7 +2972,7 @@ function AppShell({
         </nav>
         <div className="sidebar-bottom">
           <div className="role-card">
-            <span>Demo access</span>
+            <span>Demo Mode Only</span>
             <RoleSwitch role={role} setRole={setRole} />
             {role === "Admin" && <AdminScopeSelect value={adminScope} onChange={setAdminScope} />}
           </div>
@@ -2767,13 +2986,13 @@ function AppShell({
           <Logo compact />
           <div>
             <RoleSwitch role={role} setRole={setRole} />
-            <button className="mini-avatar" onClick={() => navigate("profile")}>
+            <button className="mini-avatar" onClick={() => navigate("settings")}>
               GA
             </button>
           </div>
         </header>
         <main className="app-content">{children}</main>
-        {moreOpen && (
+        {role === "Admin" && moreOpen && (
           <div className="more-menu">
             <div className="more-menu-heading">
               <strong>More</strong>
@@ -2818,7 +3037,7 @@ function AppShell({
             </button>
           </div>
         )}
-        <nav className="bottom-nav">
+        <nav className={`bottom-nav ${role === "Member" ? "member-nav" : ""}`}>
           {primaryNav.map((item) => (
             <button
               key={item.screen}
@@ -2829,15 +3048,17 @@ function AppShell({
               <span>{item.label}</span>
             </button>
           ))}
-          <button
-            className={
-              additionalNav.some((item) => item.screen === screen) || moreOpen ? "active" : ""
-            }
-            onClick={() => setMoreOpen(!moreOpen)}
-          >
-            <Icon name="more" />
-            <span>More</span>
-          </button>
+          {role === "Admin" && (
+            <button
+              className={
+                additionalNav.some((item) => item.screen === screen) || moreOpen ? "active" : ""
+              }
+              onClick={() => setMoreOpen(!moreOpen)}
+            >
+              <Icon name="more" />
+              <span>More</span>
+            </button>
+          )}
         </nav>
       </div>
     </div>
@@ -2907,6 +3128,7 @@ export default function App() {
     }
   });
   const [selectedMemberId, setSelectedMemberId] = useState(initialMembers[0].id);
+  const [currentMemberId, setCurrentMemberId] = useState(initialMembers[0].id);
   const [authenticated, setAuthenticated] = useState(false);
 
   function persist(next: Member[]) {
@@ -2928,6 +3150,8 @@ export default function App() {
   }
 
   function saveChurch(church: Church) {
+    if (role !== "Admin" || adminScope !== "National Administrator")
+      return "You do not have permission to manage church records";
     const duplicate = churchDirectory.find(
       (item) =>
         item.id !== church.id &&
@@ -2971,6 +3195,7 @@ export default function App() {
   function finishRegistration(member: Member) {
     persist([...members, member]);
     setSelectedMemberId(member.id);
+    setCurrentMemberId(member.id);
     setAuthenticated(true);
     setReturnScreen("profile");
   }
@@ -2981,23 +3206,47 @@ export default function App() {
   }
 
   function viewMember(id: string) {
+    if (role === "Member" && id !== currentMemberId) {
+      setSelectedMemberId(currentMemberId);
+      setScreen("restricted");
+      return;
+    }
+    if (role === "Admin" && !scopedMemberIds.has(id)) {
+      setScreen("restricted");
+      return;
+    }
     setSelectedMemberId(id);
     setReturnScreen(screen);
     setScreen("profile");
   }
 
   function navigate(next: Screen) {
+    if (
+      (role === "Member" && ["members", "reports", "regions"].includes(next)) ||
+      (role === "Admin" && adminScope === "Local Church Administrator" && next === "regions")
+    ) {
+      setScreen("restricted");
+      return;
+    }
     if (next === "profile")
-      setSelectedMemberId(role === "Member" ? members[0].id : selectedMemberId);
+      setSelectedMemberId(role === "Member" ? currentMemberId : selectedMemberId);
     setScreen(next);
   }
 
   function changeRole(next: Role) {
     setRole(next);
-    if (next === "Member") setSelectedMemberId(members[0].id);
-    if (next === "Member" && (screen === "reports" || screen === "regions")) {
-      setScreen("dashboard");
+    setReturnScreen("dashboard");
+    if (next === "Member") {
+      setSelectedMemberId(currentMemberId);
+      if (authenticated) setScreen("dashboard");
     }
+  }
+
+  function changeAdminScope(next: AdminScope) {
+    setAdminScope(next);
+    setSelectedMemberId(currentMemberId);
+    setReturnScreen("dashboard");
+    if (authenticated) setScreen("dashboard");
   }
 
   function requestTransfer(member: Member, toChurch: string, reason: string) {
@@ -3017,6 +3266,10 @@ export default function App() {
   }
 
   function updateTransfer(transfer: TransferRecord, status: TransferStatus) {
+    if (role !== "Admin" || !scopedMemberIds.has(transfer.memberId)) {
+      setScreen("restricted");
+      return;
+    }
     persistTransfers(
       transfers.map((item) => (item.id === transfer.id ? { ...item, status } : item)),
     );
@@ -3051,13 +3304,29 @@ export default function App() {
   }
 
   function approveMember(id: string) {
+    if (role !== "Admin" || !scopedMemberIds.has(id)) {
+      setScreen("restricted");
+      return;
+    }
     persist(members.map((member) => (member.id === id ? { ...member, status: "Active" } : member)));
   }
 
-  const selectedMember = members.find((member) => member.id === selectedMemberId) ?? members[0];
+  function saveMemberProfile(updated: Member) {
+    const canEdit =
+      (role === "Member" && updated.id === currentMemberId) ||
+      (role === "Admin" && scopedMemberIds.has(updated.id));
+    if (!canEdit) {
+      setScreen("restricted");
+      return;
+    }
+    persist(members.map((member) => (member.id === updated.id ? updated : member)));
+  }
+
+  const ownMember = members.find((member) => member.id === currentMemberId) ?? members[0];
+  const selectedMember = members.find((member) => member.id === selectedMemberId) ?? ownMember;
   const scopedMembers =
     role === "Member"
-      ? members.filter((member) => member.id === members[0].id)
+      ? members.filter((member) => member.id === ownMember.id)
       : adminScope === "National Administrator"
         ? members
         : adminScope === "Regional Administrator"
@@ -3067,19 +3336,31 @@ export default function App() {
   const scopedTransfers = transfers.filter((transfer) => scopedMemberIds.has(transfer.memberId));
   const scopedChurches =
     role === "Member"
-      ? churchDirectory.filter((church) => church.id === members[0].churchId)
+      ? churchDirectory
       : adminScope === "National Administrator"
         ? churchDirectory
         : adminScope === "Regional Administrator"
           ? churchDirectory.filter((church) => church.regionId === "REG-BOROUGH")
           : churchDirectory.filter((church) => church.id === "CH-BOROUGH-01");
+  const accessDenied =
+    screen === "restricted" ||
+    (role === "Member" && ["members", "reports", "regions"].includes(screen)) ||
+    (role === "Member" && screen === "profile" && selectedMember.id !== ownMember.id) ||
+    (role === "Admin" && adminScope === "Local Church Administrator" && screen === "regions") ||
+    (role === "Admin" && screen === "profile" && !scopedMemberIds.has(selectedMember.id));
 
   if (screen === "login")
     return (
       <LoginScreen
         role={role}
         setRole={changeRole}
+        adminScope={adminScope}
+        setAdminScope={changeAdminScope}
         onLogin={() => {
+          if (role === "Member") {
+            setCurrentMemberId(initialMembers[0].id);
+            setSelectedMemberId(initialMembers[0].id);
+          }
           setAuthenticated(true);
           setScreen("dashboard");
         }}
@@ -3105,13 +3386,13 @@ export default function App() {
       role={role}
       setRole={changeRole}
       adminScope={adminScope}
-      setAdminScope={setAdminScope}
+      setAdminScope={changeAdminScope}
       onLogout={() => {
         setAuthenticated(false);
         setScreen("login");
       }}
     >
-      {screen === "dashboard" && (
+      {screen === "dashboard" && role === "Admin" && (
         <Dashboard
           members={scopedMembers}
           role={role}
@@ -3121,7 +3402,10 @@ export default function App() {
           onApprove={approveMember}
         />
       )}
-      {screen === "members" && (
+      {screen === "dashboard" && role === "Member" && (
+        <MemberHome member={ownMember} navigate={navigate} />
+      )}
+      {screen === "members" && role === "Admin" && (
         <MembersDirectory
           members={scopedMembers}
           role={role}
@@ -3130,15 +3414,13 @@ export default function App() {
           availableChurches={scopedChurches}
         />
       )}
-      {screen === "profile" && (
+      {screen === "profile" && !accessDenied && (
         <MemberProfile
           key={selectedMember.id}
           member={selectedMember}
           role={role}
           onBack={() => setScreen(returnScreen === "profile" ? "members" : returnScreen)}
-          onSave={(updated) =>
-            persist(members.map((member) => (member.id === updated.id ? updated : member)))
-          }
+          onSave={saveMemberProfile}
           onTransfer={(toChurch, reason) => requestTransfer(selectedMember, toChurch, reason)}
           permittedChurches={scopedChurches}
           allChurches={churchDirectory}
@@ -3151,12 +3433,13 @@ export default function App() {
           availableChurches={scopedChurches}
           role={role}
           onSaveChurch={saveChurch}
+          canManageChurches={role === "Admin" && adminScope === "National Administrator"}
         />
       )}
       {screen === "reports" && role === "Admin" && (
         <ReportsDashboard members={scopedMembers} scope={adminScope} churchData={scopedChurches} />
       )}
-      {screen === "regions" && role === "Admin" && (
+      {screen === "regions" && role === "Admin" && adminScope !== "Local Church Administrator" && (
         <RegionsManagement
           key={adminScope}
           members={scopedMembers}
@@ -3174,6 +3457,17 @@ export default function App() {
           viewMember={viewMember}
         />
       )}
+      {screen === "settings" && (
+        <SettingsScreen
+          role={role}
+          adminScope={adminScope}
+          onLogout={() => {
+            setAuthenticated(false);
+            setScreen("login");
+          }}
+        />
+      )}
+      {accessDenied && <AccessRestricted onReturn={() => setScreen("dashboard")} />}
     </AppShell>
   );
 }
